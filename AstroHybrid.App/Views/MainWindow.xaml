@@ -359,7 +359,7 @@
                                      Style="{StaticResource ModernProgressBarStyle}"
                                      Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         <TextBlock FontSize="11.5" Margin="15,4,0,0" TextTrimming="CharacterEllipsis">
-                            <Run Text="Made by a random Moroccan guy · " Foreground="{StaticResource TextMutedBrush}"/><Run Text="A9wad Fassi" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
+                            <Run Text="Made by a random Moroccan guy · " Foreground="{StaticResource TextMutedBrush}"/><Run Text="Fes Hakma L3alam" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
                         </TextBlock>
                     </StackPanel>
 

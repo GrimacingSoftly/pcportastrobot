@@ -48,9 +48,15 @@
                 </Border>
             </WrapPanel>
 
-            <Button Content="Contribute on GitHub" Style="{StaticResource TextButtonStyle}" HorizontalAlignment="Left" Margin="2,6,0,0"
-                    FontSize="12" Command="{Binding DataContext.OpenContributeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                    ToolTip="Help reach 60 FPS: send a measured performance pull request"/>
+            <StackPanel Orientation="Horizontal" Margin="2,6,0,0">
+                <Button Content="Contribute on GitHub" Style="{StaticResource TextButtonStyle}" FontSize="12"
+                        Command="{Binding DataContext.OpenContributeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        ToolTip="Help reach 60 FPS: send a measured performance pull request"/>
+                <TextBlock Text="·" Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="10,0" VerticalAlignment="Center"/>
+                <Button Content="Fund me" Style="{StaticResource TextButtonStyle}" FontSize="12"
+                        Command="{Binding DataContext.OpenSupportCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        ToolTip="Buy me a coffee on Ko-fi (opens ko-fi.com/justhappyguy in your browser)"/>
+            </StackPanel>
         </StackPanel>
     </Grid>
 </UserControl>
