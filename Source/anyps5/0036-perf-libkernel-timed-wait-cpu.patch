@@ -1,13 +1,21 @@
-From 1cf6f482c03f3f2d033ecccc65931289d549bbc1 Mon Sep 17 00:00:00 2001
+From be4c4f394e02c9cc8d24dce82e81b482919adeca Mon Sep 17 00:00:00 2001
 From: AnyPS5 contributors <noreply@localhost>
+Date: Sun, 29 Nov 2026 01:54:45 +0000
 Subject: [PATCH] Reduce Windows timed-wait CPU spin
 
 Backport upstream AnyPS5 1cf6f482c03f3f2d033ecccc65931289d549bbc1; preserve guest timing and add upstream regression coverage.
+---
+ core/libs/prx/libkernel/CMakeLists.txt     |  10 ++
+ core/libs/prx/libkernel/Time/TimedWait.cpp |   2 +-
+ core/libs/tests/GuestTimedWaitCpu.cpp      | 101 +++++++++++++++++++++
+ 3 files changed, 112 insertions(+), 1 deletion(-)
+ create mode 100644 core/libs/tests/GuestTimedWaitCpu.cpp
 
 diff --git a/core/libs/prx/libkernel/CMakeLists.txt b/core/libs/prx/libkernel/CMakeLists.txt
+index 35c9b23bcc..5402a22de9 100644
 --- a/core/libs/prx/libkernel/CMakeLists.txt
 +++ b/core/libs/prx/libkernel/CMakeLists.txt
-@@ -945,6 +945,16 @@ if(BUILD_TESTING)
+@@ -958,6 +958,16 @@ if(BUILD_TESTING)
          set_tests_properties(guest_nanosleep_long_request PROPERTIES ENVIRONMENT_MODIFICATION
              "PATH=path_list_prepend:$<TARGET_FILE_DIR:libkernel>")
      endif()
@@ -25,6 +33,7 @@ diff --git a/core/libs/prx/libkernel/CMakeLists.txt b/core/libs/prx/libkernel/CM
      target_include_directories(guest_pthread_sem_tests PRIVATE ${LIBS_INCLUDE_DIR})
      target_link_libraries(guest_pthread_sem_tests PRIVATE libkernel libc)
 diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkernel/Time/TimedWait.cpp
+index b60cfb995d..d79399e8e4 100644
 --- a/core/libs/prx/libkernel/Time/TimedWait.cpp
 +++ b/core/libs/prx/libkernel/Time/TimedWait.cpp
 @@ -22,7 +22,7 @@ namespace TimedWait {
@@ -37,7 +46,9 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
  std::mutex& ChangeSleepersMutex() {
      static std::mutex mutex;
 diff --git a/core/libs/tests/GuestTimedWaitCpu.cpp b/core/libs/tests/GuestTimedWaitCpu.cpp
---- a/core/libs/tests/GuestTimedWaitCpu.cpp
+new file mode 100644
+index 0000000000..e93c0af549
+--- /dev/null
 +++ b/core/libs/tests/GuestTimedWaitCpu.cpp
 @@ -0,0 +1,101 @@
 +#include "prx/libkernel/include/Api.hpp"
@@ -141,3 +152,6 @@ diff --git a/core/libs/tests/GuestTimedWaitCpu.cpp b/core/libs/tests/GuestTimedW
 +    return 0;
 +}
 +
+-- 
+2.55.0.windows.5
+

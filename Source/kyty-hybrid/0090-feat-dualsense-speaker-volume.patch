@@ -1,10 +1,17 @@
-From: AstroHybrid contributors
+From a079ec0e6e9efa0aa6575757d66640e4cb116b20 Mon Sep 17 00:00:00 2001
+From: imnotsharingmyname <imnotsharingmyname@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 01:51:51 +0000
 Subject: [PATCH] Scale DualSense speaker independently from haptics
 
+---
+ src/hybrid/kytyGpuBridge.cpp | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
 diff --git a/src/hybrid/kytyGpuBridge.cpp b/src/hybrid/kytyGpuBridge.cpp
+index 8a77c88f..5d9aa65f 100644
 --- a/src/hybrid/kytyGpuBridge.cpp
 +++ b/src/hybrid/kytyGpuBridge.cpp
-@@ -950,7 +950,15 @@
+@@ -969,8 +969,16 @@ extern "C" KYTY_GPU_EXPORT uint64_t KytyGpuQueuePadAudio(uint32_t freq, int is_s
  	const float setting_scale = Libs::Controller::GetSettingScale(
  	    is_speaker != 0 ? Libs::Controller::Setting::SpeakerVolume
  	                    : Libs::Controller::Setting::VibrationIntensity);
@@ -21,3 +28,7 @@ diff --git a/src/hybrid/kytyGpuBridge.cpp b/src/hybrid/kytyGpuBridge.cpp
  	    stream_slot, controller, data, frames, channels, is_float != 0, kUnityVolume,
 -	    gain * setting_scale, nullptr);
 +	    gain * setting_scale * (is_speaker != 0 ? speaker_scale : 1.0f), nullptr);
+ }
+-- 
+2.55.0.windows.5
+

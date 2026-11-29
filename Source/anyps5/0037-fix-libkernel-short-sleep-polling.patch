@@ -1,13 +1,21 @@
-From e8a95db399559e0e26f99c4971a09bb4bb2306ce Mon Sep 17 00:00:00 2001
+From 61a7251e5ef9d07c832404653628570ee751a90b Mon Sep 17 00:00:00 2001
 From: AnyPS5 contributors <noreply@localhost>
+Date: Sun, 29 Nov 2026 01:54:46 +0000
 Subject: [PATCH] Throttle short-sleep polling and preserve deadlines
 
 Backport upstream AnyPS5 e8a95db399559e0e26f99c4971a09bb4bb2306ce; preserve guest timing and add upstream regression coverage.
+---
+ core/libs/prx/libkernel/CMakeLists.txt     |  12 +++
+ core/libs/prx/libkernel/Time/TimedWait.cpp |  40 +++++--
+ core/libs/tests/GuestShortSleep.cpp        | 115 +++++++++++++++++++++
+ 3 files changed, 157 insertions(+), 10 deletions(-)
+ create mode 100644 core/libs/tests/GuestShortSleep.cpp
 
 diff --git a/core/libs/prx/libkernel/CMakeLists.txt b/core/libs/prx/libkernel/CMakeLists.txt
+index 5402a22de9..b067e65c8a 100644
 --- a/core/libs/prx/libkernel/CMakeLists.txt
 +++ b/core/libs/prx/libkernel/CMakeLists.txt
-@@ -1190,6 +1190,18 @@ if(BUILD_TESTING)
+@@ -968,6 +968,18 @@ if(BUILD_TESTING)
          set_tests_properties(guest_timed_wait_cpu PROPERTIES ENVIRONMENT_MODIFICATION
              "PATH=path_list_prepend:$<TARGET_FILE_DIR:libkernel>")
      endif()
@@ -27,9 +35,10 @@ diff --git a/core/libs/prx/libkernel/CMakeLists.txt b/core/libs/prx/libkernel/CM
      target_include_directories(guest_pthread_sem_tests PRIVATE ${LIBS_INCLUDE_DIR})
      target_link_libraries(guest_pthread_sem_tests PRIVATE libkernel libc)
 diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkernel/Time/TimedWait.cpp
+index d79399e8e4..20223fde49 100644
 --- a/core/libs/prx/libkernel/Time/TimedWait.cpp
 +++ b/core/libs/prx/libkernel/Time/TimedWait.cpp
-@@ -23,7 +23,9 @@ namespace TimedWait {
+@@ -21,7 +21,9 @@ namespace TimedWait {
  
  namespace {
  
@@ -40,7 +49,7 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
  constexpr std::uint64_t LEAD_NANOS = 20000ULL;
  
  std::mutex& ChangeSleepersMutex() {
-@@ -135,10 +137,6 @@ DWORD WholeMilliseconds(std::uint64_t nanos) {
+@@ -118,10 +120,6 @@ DWORD WholeMilliseconds(std::uint64_t nanos) {
  }
  
  void SleepNanosCoarse(std::uint64_t nanos) {
@@ -51,7 +60,7 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
      const HANDLE timer = ThreadTimer(0);
      if (TimerWait(timer, nanos)) return;
      AlertableSleep(static_cast<DWORD>((nanos + 999999ULL) / 1000000ULL));
-@@ -159,6 +157,8 @@ struct Waiter {
+@@ -142,6 +140,8 @@ struct Waiter {
      Waiter* nested = nullptr;
      const void* key = nullptr;
      HANDLE wake = nullptr;
@@ -60,7 +69,7 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
      bool queued = false;
      bool busy = false;
  
-@@ -225,6 +225,26 @@ HANDLE ThreadTimer(unsigned kind) {
+@@ -166,6 +166,26 @@ HANDLE ThreadTimer(unsigned kind) {
      return timer;
  }
  
@@ -87,7 +96,7 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
  Waiter* AcquireWaiter() {
      Waiter* waiter = ThisThreadWaiter();
      while (waiter->busy) {
-@@ -606,7 +626,7 @@ void SleepUntil(std::uint64_t deadlineNanos) {
+@@ -543,7 +563,7 @@ void SleepUntil(std::uint64_t deadlineNanos) {
  bool SleepNanosUnlessChanged(std::uint64_t nanos, const std::atomic<std::uint64_t>& counter, std::uint64_t observed) {
      const std::uint64_t deadlineNanos = NowNanos() + nanos;
  #ifdef _WIN32
@@ -96,7 +105,7 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
          SleepNanos(nanos);
          return false;
      }
-@@ -680,12 +700,12 @@ void WakeChangeSleepers() {
+@@ -609,12 +629,12 @@ void WakeChangeSleepers() {
  void SleepNanos(std::uint64_t nanos) {
      if (nanos == 0) return;
  #ifdef _WIN32
@@ -114,7 +123,9 @@ diff --git a/core/libs/prx/libkernel/Time/TimedWait.cpp b/core/libs/prx/libkerne
      }
      SleepUntil(NowNanos() + nanos);
 diff --git a/core/libs/tests/GuestShortSleep.cpp b/core/libs/tests/GuestShortSleep.cpp
---- a/core/libs/tests/GuestShortSleep.cpp
+new file mode 100644
+index 0000000000..763817f161
+--- /dev/null
 +++ b/core/libs/tests/GuestShortSleep.cpp
 @@ -0,0 +1,115 @@
 +#include "prx/libkernel/Time/include/Time.hpp"
@@ -232,3 +243,6 @@ diff --git a/core/libs/tests/GuestShortSleep.cpp b/core/libs/tests/GuestShortSle
 +#endif
 +    return 0;
 +}
+-- 
+2.55.0.windows.5
+
