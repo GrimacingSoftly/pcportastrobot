@@ -199,8 +199,12 @@ namespace AstroHybrid.App.Services
             }
             if (ct.IsCancellationRequested) return ShaderPrep.Result.Cancelled;
             if (sawNoList) return ShaderPrep.Result.NoList;
-            if (sawDone && process.ExitCode == 0)
+            if (sawDone)
             {
+                // The helper prints its done line only after every pipeline is compiled and saved, so the
+                // cache is complete even when the process then fails during teardown (seen: 0xC0000409).
+                if (process.ExitCode != 0)
+                    AppendDebugLog($"Shader preparation finished but the helper exited with {process.ExitCode} while closing; cache kept.");
                 ShaderPrep.MarkDone(runHybridPath, variables);
                 return ShaderPrep.Result.Done;
             }

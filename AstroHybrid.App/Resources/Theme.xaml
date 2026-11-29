@@ -288,12 +288,18 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="B" CornerRadius="27" Background="{StaticResource PlayButtonGradientBrush}" Padding="{TemplateBinding Padding}">
-                        <Border.Effect>
-                            <DropShadowEffect Color="#FF1F6FFF" BlurRadius="22" ShadowDepth="0" Opacity="0.45"/>
-                        </Border.Effect>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid>
+                        <!-- Glow lives on its own element so hover can fade it without touching the button's Effect,
+                             which the disabled state removes (animating a removed Effect throws). -->
+                        <Border x:Name="Glow" CornerRadius="27" Background="#FF1F6FFF" Opacity="0.45">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#FF1F6FFF" BlurRadius="22" ShadowDepth="0" Opacity="1"/>
+                            </Border.Effect>
+                        </Border>
+                        <Border x:Name="B" CornerRadius="27" Background="{StaticResource PlayButtonGradientBrush}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="B" Property="Background" Value="{StaticResource PlayButtonHoverBrush}"/>
@@ -302,7 +308,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.03" Duration="0:0:0.16" EasingFunction="{StaticResource EaseOut}"/>
                                         <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.03" Duration="0:0:0.16" EasingFunction="{StaticResource EaseOut}"/>
-                                        <DoubleAnimation Storyboard.TargetName="B" Storyboard.TargetProperty="(UIElement.Effect).(DropShadowEffect.Opacity)" To="0.85" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="0.85" Duration="0:0:0.16"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
@@ -311,7 +317,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.16"/>
                                         <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.16"/>
-                                        <DoubleAnimation Storyboard.TargetName="B" Storyboard.TargetProperty="(UIElement.Effect).(DropShadowEffect.Opacity)" To="0.45" Duration="0:0:0.16"/>
+                                        <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0.16"/>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
@@ -321,7 +327,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="B" Property="Background" Value="#FF1A1F29"/>
-                            <Setter TargetName="B" Property="Effect" Value="{x:Null}"/>
+                            <Setter TargetName="Glow" Property="Visibility" Value="Collapsed"/>
                             <Setter Property="Foreground" Value="#FF5D6577"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
