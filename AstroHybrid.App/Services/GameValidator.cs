@@ -35,7 +35,7 @@ namespace AstroHybrid.App.Services
             CancellationToken cancellationToken = default)
         {
             progress?.Report(new ArchiveProgress(0, "Checking the selected game source...", 0, 0));
-            if (GameSource.IsArchiveFile(gamePath) && GameSource.IsPackage(gamePath))
+            if (GameSource.IsArchiveFile(gamePath) && GameSource.IsImage(gamePath))
                 return await Task.Run(() => ValidatePackage(gamePath, progress, cancellationToken), cancellationToken);
             if (GameSource.IsArchiveFile(gamePath))
                 return await Task.Run(() => ValidateArchive(gamePath, progress, cancellationToken), cancellationToken);
@@ -279,11 +279,11 @@ namespace AstroHybrid.App.Services
                     gameInfo.TitleId = listing.ContentId.Substring(7, 9).ToUpperInvariant();
                 if (!string.IsNullOrEmpty(gameInfo.TitleId) && gameInfo.TitleId != ExpectedTitleId &&
                     (string.IsNullOrEmpty(paramJson) || !GameSetup.IsAstroBotMetadata(paramJson)))
-                    return InvalidArchive(gameInfo, $"This package ({gameInfo.TitleId}) does not appear to be Astro Bot (PPSA21567 or another region of the same game).");
+                    return InvalidArchive(gameInfo, $"This package or image ({gameInfo.TitleId}) does not appear to be Astro Bot (PPSA21567 or another region of the same game).");
                 ApplyVersionStatus(gameInfo);
                 gameInfo.IsValid = true;
                 gameInfo.ValidationError = null;
-                progress?.Report(new ArchiveProgress(100, "Package validated successfully.", 0, 0));
+                progress?.Report(new ArchiveProgress(100, "Package or image validated successfully.", 0, 0));
                 return gameInfo;
             }
             catch (OperationCanceledException)
@@ -293,7 +293,7 @@ namespace AstroHybrid.App.Services
             catch (Exception ex)
             {
                 gameInfo.IsValid = false;
-                gameInfo.ValidationError = $"Package validation failed: {ex.Message}";
+                gameInfo.ValidationError = $"Package or image validation failed: {ex.Message}";
                 return gameInfo;
             }
             finally

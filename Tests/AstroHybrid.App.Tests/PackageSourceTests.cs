@@ -10,17 +10,33 @@ namespace AstroHybrid.App.Tests
         [Theory]
         [InlineData("game.PKG")]
         [InlineData("  \"G:\\Games\\EP9000-PPSA21567_00-0000000000000000-A0118-V0118.pkg\"  ")]
-        public void PackagesAreStandaloneArchives(string path)
+        [InlineData("PPSA21567.ffpfsc")]
+        [InlineData("PPSA21567.FFPFS")]
+        [InlineData("PPSA21567.ffpkg")]
+        [InlineData("D:\\backup\\PPSA21567.exfat")]
+        public void PackagesAndImagesAreStandaloneArchives(string path)
         {
             Assert.True(GameSource.IsArchive(path));
-            Assert.True(GameSource.IsPackage(path));
+            Assert.True(GameSource.IsImage(path));
         }
 
         [Fact]
-        public void ZArchivesAreNotPackages()
+        public void ZArchivesAndFoldersAreNotImages()
         {
-            Assert.False(GameSource.IsPackage("game.zar"));
-            Assert.False(GameSource.IsPackage("dump"));
+            Assert.False(GameSource.IsImage("game.zar"));
+            Assert.False(GameSource.IsImage("dump"));
+            Assert.False(GameSource.IsImage("game.ffpfsc.txt"));
+        }
+
+        [Fact]
+        public void ImagesWithParamJsonInSceSysNeedNoMetadataCopy()
+        {
+            var listing = new PackageReader.Listing { Kind = "exFAT in a PFS container" };
+            foreach (var (path, dir, size) in new[] {
+                ("eboot.bin", false, 300000L), ("sce_module", true, 0L), ("sce_module/libc.prx", false, 50000L),
+                ("sce_sys", true, 0L), ("sce_sys/param.json", false, 146L), ("data", true, 0L) })
+                listing.Entries[path] = new PackageReader.Entry(path, dir, size);
+            Assert.Equal(new[] { "eboot.bin", "sce_sys", "sce_module/libc.prx" }, GameSource.PackageSetupPaths(listing).ToArray());
         }
 
         private static PackageReader.Listing Listing(params (string Path, bool Dir, long Size)[] entries)
@@ -90,9 +106,9 @@ namespace AstroHybrid.App.Tests
             try
             {
                 Directory.CreateDirectory(root);
-                Assert.Null(GameSetup.ReadApp0Package(root));
-                File.WriteAllText(Path.Combine(root, GameSetup.App0PackageFile), "  G:\\Games\\astro.pkg\r\n");
-                Assert.Equal("G:\\Games\\astro.pkg", GameSetup.ReadApp0Package(root));
+                Assert.Null(GameSetup.ReadApp0Image(root));
+                File.WriteAllText(Path.Combine(root, GameSetup.App0ImageFile), "  G:\\Games\\astro.pkg\r\n");
+                Assert.Equal("G:\\Games\\astro.pkg", GameSetup.ReadApp0Image(root));
             }
             finally
             {

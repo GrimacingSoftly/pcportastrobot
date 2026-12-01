@@ -1,7 +1,7 @@
-PS5 package reader (tools\ps5pkgx.exe and the package support in Build\RunHybrid\libs\libc.prx)
+PS5 package and image reader (tools\ps5pkgx.exe and the package/image support in Build\RunHybrid\libs\libc.prx)
 
 Built from far-ps5pkg's package-reading core, https://github.com/danzig666/far-ps5pkg
-(src/common, crypto, filesource, kraken, naps, pfs, pkg; built with PS5PKG_GPL2_ONLY).
+(src/common, crypto, exfat, filesource, image, kraken, naps, pfs, pkg, ufs2; built with PS5PKG_GPL2_ONLY).
 
 Copyright (c) 2026 danzig666
 

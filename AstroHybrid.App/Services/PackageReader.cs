@@ -8,7 +8,7 @@ using System.Threading;
 
 namespace AstroHybrid.App.Services
 {
-    // Reads PS5 fake packages (.pkg) through tools\ps5pkgx.exe, the package reader built with the runtime
+    // Reads PS5 fake packages and .ffpfsc/.ffpfs/.ffpkg/.exfat images through tools\ps5pkgx.exe, the package reader built with the runtime
     // (far-ps5pkg's GPL-2.0 core). Setup extracts only the startup files; the game streams everything else
     // from the package itself, which is never copied or changed.
     public static class PackageReader

@@ -137,8 +137,8 @@ namespace AstroHybrid.App.Services
             string? archiveSource = null;
             if (GameSource.IsArchiveFile(selectedSource))
             {
-                Report(2, GameSource.IsPackage(selectedSource)
-                    ? "Checking the package and extracting the required setup files..."
+                Report(2, GameSource.IsImage(selectedSource)
+                    ? "Checking the package or image and extracting the required setup files..."
                     : "Checking and extracting the required ZArchive setup files...");
                 var extractionProgress = progress == null ? null : new InlineProgress<ArchiveProgress>(p =>
                     Report(Math.Min(4, 1 + p.Percent * 4 / 100), p.Message));
@@ -464,14 +464,14 @@ namespace AstroHybrid.App.Services
         // "/app0/<name>=<folder>" per line; Run-AstroHybrid.bat passes them to the game.
         public const string App0AliasesFile = "app0-aliases.txt";
 
-        // The PS5 package the game streams its files from, when setup was run on a .pkg: one line with its full
-        // path. The package stays where it is (it is never copied); the launcher passes the path to the game in
-        // APS5_APP0_PKG.
-        public const string App0PackageFile = "app0-package.txt";
+        // The PS5 package or image (.pkg, .ffpfsc, .ffpfs, .ffpkg, .exfat) the game streams its files from,
+        // when setup was run on one: a line with its full path. It stays where it is (it is never copied); the
+        // launcher passes the path to the game in APS5_APP0_IMAGE.
+        public const string App0ImageFile = "app0-image.txt";
 
-        public static string? ReadApp0Package(string runHybrid)
+        public static string? ReadApp0Image(string runHybrid)
         {
-            var path = Path.Combine(runHybrid, App0PackageFile);
+            var path = Path.Combine(runHybrid, App0ImageFile);
             if (!File.Exists(path)) return null;
             var package = File.ReadAllText(path).Trim();
             return package.Length == 0 ? null : package;
@@ -505,7 +505,7 @@ namespace AstroHybrid.App.Services
             var aliasesFile = Path.Combine(_runHybrid, App0AliasesFile);
             if (File.Exists(aliasesFile))
                 File.Delete(aliasesFile);
-            var packageFile = Path.Combine(_runHybrid, App0PackageFile);
+            var packageFile = Path.Combine(_runHybrid, App0ImageFile);
             if (File.Exists(packageFile))
                 File.Delete(packageFile);
             var aliases = new List<string>();
@@ -546,10 +546,10 @@ namespace AstroHybrid.App.Services
                 }
                 LinkOrCopy(file, Path.Combine(app0, Path.GetFileName(file)));
             }
-            if (archiveSource != null && GameSource.IsPackage(archiveSource))
+            if (archiveSource != null && GameSource.IsImage(archiveSource))
             {
                 File.WriteAllText(packageFile, Path.GetFullPath(archiveSource));
-                log($"{App0PackageFile}: the game streams its files from {Path.GetFullPath(archiveSource)} (not copied)");
+                log($"{App0ImageFile}: the game streams its files from {Path.GetFullPath(archiveSource)} (not copied)");
             }
             else if (archiveSource != null)
             {
@@ -596,9 +596,9 @@ namespace AstroHybrid.App.Services
                     return $"the link app0\\{Path.GetFileName(dir)} points to a folder that can't be opened ({ex.Message.Trim()})";
                 }
             }
-            var package = ReadApp0Package(runHybrid);
+            var package = ReadApp0Image(runHybrid);
             if (package != null && !File.Exists(package))
-                return $"the game package {package} can't be found; is its drive connected?";
+                return $"the game package or image {package} can't be found; is its drive connected?";
             // Folders read through APS5_PATH_ALIASES (#135) must still be where setup found them.
             var aliases = ReadApp0Aliases(runHybrid);
             foreach (var alias in aliases)

@@ -7,19 +7,24 @@ namespace AstroHybrid.App.Services
 {
     public static class GameSource
     {
-        // A standalone archive: a ZArchive (.zar) or a PS5 fake package (.pkg).
+        // PS5 fake packages and the images far-ps5pkg reads (all read in place through tools\ps5pkgx.exe and,
+        // while playing, the runtime's /app0 image backend).
+        public static readonly string[] ImageExtensions = { ".pkg", ".ffpfsc", ".ffpfs", ".ffpkg", ".exfat" };
+
+        // A standalone archive: a ZArchive (.zar), a PS5 fake package or an image.
         public static bool IsArchive(string? path)
         {
             if (string.IsNullOrWhiteSpace(path)) return false;
-            var extension = Path.GetExtension(Normalize(path!));
-            return string.Equals(extension, ".zar", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(extension, ".pkg", StringComparison.OrdinalIgnoreCase);
+            return string.Equals(Path.GetExtension(Normalize(path!)), ".zar", StringComparison.OrdinalIgnoreCase) || IsImage(path);
         }
 
-        public static bool IsPackage(string? path)
+        public static bool IsImage(string? path)
         {
             if (string.IsNullOrWhiteSpace(path)) return false;
-            return string.Equals(Path.GetExtension(Normalize(path!)), ".pkg", StringComparison.OrdinalIgnoreCase);
+            var extension = Path.GetExtension(Normalize(path!));
+            foreach (var image in ImageExtensions)
+                if (string.Equals(extension, image, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         public static bool IsArchiveFile(string? path)
@@ -52,7 +57,7 @@ namespace AstroHybrid.App.Services
             var outputPrefix = output.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (source.StartsWith(outputPrefix, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("The source archive cannot be inside the generated setup directory.");
-            if (IsPackage(source))
+            if (IsImage(source))
                 return MaterializePackage(source, output, progress, cancellationToken, packageTool);
 
             using (var archive = ZArchiveReader.Open(source))
@@ -109,20 +114,20 @@ namespace AstroHybrid.App.Services
             return output;
         }
 
-        // The startup files of a package, checked the same way as a ZArchive's. In a PS5 package
+        // The startup files of a package or image, checked the same way as a ZArchive's. In a PS5 package
         // sce_sys/param.json is usually kept only as package metadata; it is copied into sce_sys here.
         public static List<string> PackageSetupPaths(PackageReader.Listing listing)
         {
             if (!listing.HasGameFiles)
             {
                 var why = listing.Notes.Count > 0 ? " (" + string.Join("; ", listing.Notes) + ")" : "";
-                throw new InvalidDataException("The game files inside this package cannot be read" + why + ".");
+                throw new InvalidDataException("The game files inside this package or image cannot be read" + why + ".");
             }
-            if (listing.Entries["eboot.bin"].IsDirectory) throw new InvalidDataException("eboot.bin not found in the selected package.");
+            if (listing.Entries["eboot.bin"].IsDirectory) throw new InvalidDataException("eboot.bin not found in the selected package or image.");
             foreach (var directory in new[] { "sce_module", "sce_sys", "data" })
             {
                 if (!listing.Entries.TryGetValue(directory, out var entry) || !entry.IsDirectory)
-                    throw new InvalidDataException($"The package is missing {directory}.");
+                    throw new InvalidDataException($"The package or image is missing {directory}.");
             }
             var paths = new List<string> { "eboot.bin", "sce_sys" };
             foreach (var entry in listing.Entries.Values)
@@ -145,7 +150,7 @@ namespace AstroHybrid.App.Services
         private static string MaterializePackage(string package, string output, IProgress<ArchiveProgress>? progress,
             CancellationToken cancellationToken, string? packageTool)
         {
-            progress?.Report(new ArchiveProgress(0, "Reading the package...", 0, 0));
+            progress?.Report(new ArchiveProgress(0, "Reading the package or image...", 0, 0));
             var listing = PackageReader.List(package, packageTool, cancellationToken);
             var paths = PackageSetupPaths(listing);
             cancellationToken.ThrowIfCancellationRequested();
