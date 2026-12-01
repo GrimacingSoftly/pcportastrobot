@@ -1,4 +1,4 @@
-From 913e96cd45e725ca799a700e0aa5dbd11b81b67b Mon Sep 17 00:00:00 2001
+From ff4cef157f3dd85d9ac205926259b9c5849c7c54 Mon Sep 17 00:00:00 2001
 From: danzig666 <5346511+danzig666@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 09:14:36 +0100
 Subject: [PATCH] feat(libc): read /app0 from a PS5 fake package
@@ -99,7 +99,7 @@ index 79a84ff8ea..acc9d1b21a 100644
          set_tests_properties(guest_app_archive_${mode} PROPERTIES TIMEOUT 20)
          if(WIN32)
 diff --git a/core/libs/prx/libc/src/AppArchive.cpp b/core/libs/prx/libc/src/AppArchive.cpp
-index fa081d1b56..81b7caf064 100644
+index fa081d1b56..dec7bae27a 100644
 --- a/core/libs/prx/libc/src/AppArchive.cpp
 +++ b/core/libs/prx/libc/src/AppArchive.cpp
 @@ -3,20 +3,195 @@
@@ -143,12 +143,6 @@ index fa081d1b56..81b7caf064 100644
 +    return true;
 +}
 +
-+std::string Folded(std::string_view text) {
-+    std::string folded(text);
-+    for (auto& value : folded) if (value >= 'A' && value <= 'Z') value = static_cast<char>(value + ('a' - 'A'));
-+    return folded;
-+}
-+
 +class ZArchiveBackend final : public Backend {
 +public:
 +    explicit ZArchiveBackend(std::unique_ptr<ZArchiveReader> reader) : reader_(std::move(reader)) {}
@@ -182,6 +176,12 @@ index fa081d1b56..81b7caf064 100644
 +};
 +
 +#if defined(_WIN32)
++std::string Folded(std::string_view text) {
++    std::string folded(text);
++    for (auto& value : folded) if (value >= 'A' && value <= 'Z') value = static_cast<char>(value + ('a' - 'A'));
++    return folded;
++}
++
 +class PackageBackend final : public Backend {
 +public:
 +    explicit PackageBackend(const std::filesystem::path& path) {

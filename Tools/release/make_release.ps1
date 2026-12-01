@@ -47,6 +47,7 @@ $noticePath = Join-Path $root 'NOTICE'
 if (Test-Path $noticePath) { Copy-Item $noticePath $stage }
 $zstdLicense = Join-Path $root 'licenses\ZstdSharp.license.txt'
 if (Test-Path $zstdLicense) { Copy-Item $zstdLicense (Join-Path $stage 'licenses') }
+Copy-Item (Join-Path $root 'licenses\ps5pkg.license.txt') (Join-Path $stage 'licenses')
 foreach ($extraBat in 'Run-AstroHybrid-DLSS.bat', 'Run-AstroHybrid-FG.bat') {
     $batPath = Join-Path $root $extraBat
     if (Test-Path $batPath) { Copy-Item $batPath $stage }
