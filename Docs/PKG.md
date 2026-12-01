@@ -53,7 +53,8 @@ AnyPS5's `/app0` archive layer (the same one `app0.zar` uses) gets a second back
   reader, the NAPS span reader and a newly written Kraken decoder.
 - **Speed:** spans are decoded on demand, with a cache of decoded spans. Reads from several threads decode in
   parallel.
-- **Kraken:** about 250 MB/s of output per thread.
+- **Kraken:** about 1 GB/s of output per thread (GCC build, decoding from memory). Reads are usually limited by
+  the drive the package is on.
 - **Checks:** every Kraken span of the Astro Bot package decodes byte-identically to the reader it replaced.
   Files read through the runtime's archive API have the same hashes as when extracted with `ps5img`.
 
