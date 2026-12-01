@@ -79,8 +79,13 @@ AnyPS5's `/app0` archive layer (the same one `app0.zar` uses) gets a second back
 
 ## Limits
 
-- **Platform:** Windows only for now. The Linux runtime reports that packages and images need the Windows
-  build.
+- **Platform:** the Windows build, on Windows or on Linux through Wine (`Run-AstroHybrid-Linux.sh`):
+  - **Setup:** `./Run-AstroHybrid-Linux.sh --setup /path/to/game.pkg`;
+  - **Play:** `./Run-AstroHybrid-Linux.sh`. It reads the path setup recorded in `Build/RunHybrid/app0-image.txt`,
+    stops with a message if the file has moved, and passes it to the game as `APS5_APP0_IMAGE`;
+  - **Status:** the Wine route is untested so far;
+  - **Native Linux:** the native Linux runtime (`Tools/linux`) does not read packages or images yet: it
+    reports that they need the Windows build.
 - **Package types:** fake packages with the usual all-zero passcode only. Packages that need other keys,
   Kraken-compressed PFSC images, and retail packages are not supported.
 - **Gameplay:** a package or image source has not yet been through a complete play session. Report any
