@@ -60,6 +60,13 @@ The original download used patches 0001–0027. Build the current runtime with a
 
 - `0028-fix-app0-archive-odx-fallback.patch`: root-relative archive lookup and exact-first `.odxb` fallback.
 - `0029-feat-libc-archive-stdio-streams.patch`: read-only libc archive streams and regression tests.
+- `0041-feat-libc-read-app0-from-a-PS5-package.patch`: a second `/app0` archive backend that reads PS5 fake
+  packages in place ([Docs/PKG.md](../Docs/PKG.md)).
+  - **Submodule:** the patch adds `3rdparty/ps5pkg`, [far-ps5pkg](https://github.com/danzig666/far-ps5pkg).
+    Its package-reading core is GPL-2.0-or-later, built with `PS5PKG_GPL2_ONLY`.
+  - **`ps5pkgx.exe`:** the setup tool shipped in `tools\` is built from the same submodule.
+  - **Before building:** run `git submodule update --init --recursive` after `git am`, so the submodule is
+    fetched.
 
 ```
 git clone https://github.com/boykopovar/AnyPS5.git anyps5
