@@ -67,7 +67,7 @@ Command line: `AstroHybrid.exe --setup "<dump folder or .zar>"` runs setup headl
 - **Windows & Native Linux Support:** Full Windows launcher (`AstroHybrid.exe`) with built-in auto-updater and **RecompLauncher** integration, plus native Linux support.
 - **Ultrawide Display Support:** Native 21:9 and 32:9 ultrawide render-space support.
 - **Standalone ZArchive & Mods Support:** Supports standard dump folders, `app0.zar` within them, and standalone `.zar` files with quick required-entry validation, plus a dedicated `mods` folder.
-- **Built-in Performance Overlay:** Shows both on-screen FPS and native game FPS (`F2`), plus `F11` / `Alt+Enter` fullscreen toggle.
+- **Built-in Performance Overlay:** Shows on-screen FPS and native game FPS (`F2`). Use `Shift+F2` for the detailed view, including the [effective render resolution](Docs/RENDER_RESOLUTION.md). `F11` / `Alt+Enter` toggles fullscreen.
 - **Laptop / Hybrid GPU Support:** Automatically detects discrete GPUs on Optimus / dual-GPU laptops and lets you pick your Vulkan adapter in Graphics settings.
 - **Full Controller Support:**
   - **DualSense:** HD haptics, controller speaker, adaptive triggers (adjustable strength), light bar, and gyro/accelerometer motion.
