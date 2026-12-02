@@ -266,8 +266,8 @@ public partial class GraphicsView : UserControl, IPageRefresh
         _backend.SetStatus("Settings saved");
     }
 
-    /// <summary>Largest screen-safe 16:9 resolution, used by Best Settings.</summary>
-    public static (int Width, int Height) PickResolution(Size available)
+    /// <summary>Largest 16:9 preset that fits the pixel work area, used by Best Settings.</summary>
+    public static (int Width, int Height) PickResolution(PixelSize available)
     {
         var bestWidth = 1280;
         var bestHeight = 720;
