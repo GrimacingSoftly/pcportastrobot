@@ -83,6 +83,32 @@ namespace AstroHybrid.App.Tests
             Assert.Throws<InvalidDataException>(() => RenderResolutionPatcher.CreateFixed4KVariant(source));
         }
 
+        [Theory]
+        [InlineData(50, 1920, 1080)]
+        [InlineData(60, 2304, 1296)]
+        [InlineData(67, 2560, 1440)]
+        [InlineData(100, 3840, 2160)]
+        public void ScaleUsesAlignedSixteenByNineDimensions(int percent, int width, int height)
+        {
+            Assert.Equal((width, height), RenderResolutionPatcher.Scaled4KRenderSize(percent));
+        }
+
+        [Fact]
+        public void Scaled4KLaunchPatchesSceneSizesAndThe4KSelectorTogether()
+        {
+            var (stock, scaled) = RenderResolutionFixture.Create(patchedWidth: 2304, patchedHeight: 1296);
+            var selector = Parse("80B8D58A30000074108B80B093300039C80F846FFDFFFFEB0E8B83F023000039C8");
+            var fixedSelector = Parse("80B8D58A300000EB108B80B093300039C80F846FFDFFFFEB0EB8040000009039C8");
+            string source = Path.Combine(_runtime, "AstroBot.exe");
+            File.WriteAllBytes(source, Combine(stock, selector));
+            var environment = LaunchEnvironment(fixed1080p: false, fixed4K: true, percent: 60);
+            Assert.Equal("AstroBot-Fixed4K.exe", environment["ASTROHYBRID_EXE"]);
+            Assert.Equal(Combine(scaled, fixedSelector), File.ReadAllBytes(Path.Combine(_runtime, environment["ASTROHYBRID_EXE"])));
+            Assert.Equal(Combine(stock, selector), File.ReadAllBytes(source));
+            Assert.Throws<InvalidDataException>(() => RenderResolutionPatcher.CreateScaled4KVariant(source, 49));
+            Assert.Throws<InvalidDataException>(() => RenderResolutionPatcher.CreateScaled4KVariant(source, 101));
+        }
+
         private static byte[] Parse(string hex)
         {
             var bytes = new byte[hex.Length / 2];
@@ -99,9 +125,10 @@ namespace AstroHybrid.App.Tests
             return bytes;
         }
 
-        private Dictionary<string, string> LaunchEnvironment(bool fixed1080p, bool fixed4K = false)
+        private Dictionary<string, string> LaunchEnvironment(bool fixed1080p, bool fixed4K = false, int percent = 100)
         {
-            var settings = new AppSettings { Lighting = 1, Size = 3, Fixed1080p = fixed1080p, Fixed4K = fixed4K };
+            var settings = new AppSettings
+                { Lighting = 1, Size = 3, Fixed1080p = fixed1080p, Fixed4K = fixed4K, RenderScalePercent = percent };
             var method = typeof(LauncherService).GetMethod("BuildEnvironmentVariables", BindingFlags.Instance | BindingFlags.NonPublic);
             return (Dictionary<string, string>)method!.Invoke(new LauncherService(_root), new object?[] { settings, null, null })!;
         }

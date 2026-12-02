@@ -397,7 +397,7 @@ namespace AstroHybrid.App.Services
                 var source = env.TryGetValue("ASTROHYBRID_EXE", out string chosen) ? chosen : "AstroBot.exe";
                 string path = Path.Combine(runHybrid, source);
                 env["ASTROHYBRID_EXE"] = settings.Fixed4K
-                    ? RenderResolutionPatcher.CreateFixed4KVariant(path)
+                    ? RenderResolutionPatcher.CreateScaled4KVariant(path, settings.RenderScalePercent)
                     : RenderResolutionPatcher.CreateFixed1080pVariant(path);
             }
 

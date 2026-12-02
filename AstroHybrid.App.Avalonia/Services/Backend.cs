@@ -18,6 +18,7 @@ public sealed class AppSettings
     public int Height { get; set; } = 1080;
     public bool Fixed1080p { get; set; }
     public bool Fixed4K { get; set; }
+    public int RenderScalePercent { get; set; } = 100;
     public int FpsLimit { get; set; } = 60;
     public bool Fullscreen { get; set; }
     public bool VSync { get; set; }
@@ -216,7 +217,7 @@ public sealed class Backend
             {
                 string path = Path.Combine(HybridDirectory, executable);
                 executable = settings.Fixed4K
-                    ? AstroHybrid.App.Services.RenderResolutionPatcher.CreateFixed4KVariant(path)
+                    ? AstroHybrid.App.Services.RenderResolutionPatcher.CreateScaled4KVariant(path, settings.RenderScalePercent)
                     : AstroHybrid.App.Services.RenderResolutionPatcher.CreateFixed1080pVariant(path);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)

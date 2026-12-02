@@ -194,7 +194,7 @@ namespace AstroHybrid.App.ViewModels
 
         public string UltrawideNote => "Uses the matching 21:9 or 32:9 game patch and window dimensions (2560x1080 / 3440x1440 / 5120x2160 / 3840x1080 / 5120x1440) when enabled; 16:9 remains unchanged.";
 
-        public string[] RenderResolutionLabels => new[] { "Dynamic (game)", "Fixed 1920 × 1080", "Fixed 3840 × 2160" };
+        public string[] RenderResolutionLabels => new[] { "Dynamic (game)", "Fixed 1920 × 1080", "Fixed 4K temporal output" };
 
         public int RenderResolutionIndex
         {
@@ -206,8 +206,33 @@ namespace AstroHybrid.App.ViewModels
                     _mainViewModel.Settings.Fixed1080p = value == 1;
                     _mainViewModel.Settings.Fixed4K = value == 2;
                     OnPropertyChanged();
+                    OnPropertyChanged(nameof(ShowRenderScale));
                     _mainViewModel.OnPropertyChanged(nameof(MainWindowViewModel.Settings));
                 }
+            }
+        }
+
+        public bool ShowRenderScale => _mainViewModel.Settings.Fixed4K;
+
+        public int RenderScalePercent
+        {
+            get => Math.Min(100, Math.Max(50, _mainViewModel.Settings.RenderScalePercent));
+            set
+            {
+                if (value < 50 || value > 100 || _mainViewModel.Settings.RenderScalePercent == value) return;
+                _mainViewModel.Settings.RenderScalePercent = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(RenderScaleText));
+                _mainViewModel.OnPropertyChanged(nameof(MainWindowViewModel.Settings));
+            }
+        }
+
+        public string RenderScaleText
+        {
+            get
+            {
+                var size = Services.RenderResolutionPatcher.Scaled4KRenderSize(RenderScalePercent);
+                return $"{RenderScalePercent}% ({size.Width} × {size.Height})";
             }
         }
 

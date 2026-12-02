@@ -6,7 +6,8 @@ namespace AstroHybrid.Tests
 {
     internal static class RenderResolutionFixture
     {
-        internal static (byte[] Original, byte[] Patched) Create(int widthTableCount = 3)
+        internal static (byte[] Original, byte[] Patched) Create(int widthTableCount = 3,
+            int patchedWidth = 1920, int patchedHeight = 1080)
         {
             const string widthTable = "800700008009000080090000000D0000000F0000";
             const string heightTable = "3804000058050000580500005007000070080000";
@@ -47,9 +48,9 @@ namespace AstroHybrid.Tests
             byte[] original = image.ToArray();
             var patched = (byte[])original.Clone();
             foreach (int offset in widths)
-                Buffer.BlockCopy(BitConverter.GetBytes(1920), 0, patched, offset, sizeof(int));
+                Buffer.BlockCopy(BitConverter.GetBytes(patchedWidth), 0, patched, offset, sizeof(int));
             foreach (int offset in heights)
-                Buffer.BlockCopy(BitConverter.GetBytes(1080), 0, patched, offset, sizeof(int));
+                Buffer.BlockCopy(BitConverter.GetBytes(patchedHeight), 0, patched, offset, sizeof(int));
             return (original, patched);
         }
     }
