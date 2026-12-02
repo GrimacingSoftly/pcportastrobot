@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <Compile Include="..\AstroHybrid.App\Models\WindowSizeOptions.cs" Link="Services\WindowSizeOptions.cs" />
   </ItemGroup>
 
   <!-- The Home badge shows the build commit. The shipped folder is not a git

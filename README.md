@@ -66,6 +66,7 @@ Command line: `AstroHybrid.exe --setup "<dump folder or .zar>"` runs setup headl
 - **Pre-Launch Shader Prep & Stability:** Smooth shader preparation before gameplay, VSync default, and stability guards.
 - **Windows & Native Linux Support:** Full Windows launcher (`AstroHybrid.exe`) with built-in auto-updater and **RecompLauncher** integration, plus native Linux support.
 - **Ultrawide Display Support:** Native 21:9 and 32:9 ultrawide render-space support.
+- **Window Size:** Graphics > Advanced > Window size sets the windowed size apart from Resolution (Automatic fits the screen, or 360p to 2160p at the shape of the Resolution). The picture keeps its aspect ratio with bars, the window is fitted to the desktop's usable area, and `F11` restores the windowed size and position. Runtime variables: `KYTY_GPU_WINDOW_WIDTH` / `KYTY_GPU_WINDOW_HEIGHT` (0 or unset: Automatic).
 - **Standalone ZArchive & Mods Support:** Supports standard dump folders, `app0.zar` within them, and standalone `.zar` files with quick required-entry validation, plus a dedicated `mods` folder.
 - **Built-in Performance Overlay:** Shows both on-screen FPS and native game FPS (`F2`), plus `F11` / `Alt+Enter` fullscreen toggle.
 - **Laptop / Hybrid GPU Support:** Automatically detects discrete GPUs on Optimus / dual-GPU laptops and lets you pick your Vulkan adapter in Graphics settings.

@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using AstroHybrid.App.Models;
 
 namespace AstroHybrid.App.Avalonia.Services;
 
@@ -18,6 +19,8 @@ public sealed class AppSettings
     public int Height { get; set; } = 1080;
     public int FpsLimit { get; set; } = 60;
     public bool Fullscreen { get; set; }
+    /// <summary>Windowed size (WindowSizeOptions); 0, and a file without it, is Automatic.</summary>
+    public int WindowSize { get; set; }
     public bool VSync { get; set; }
     public bool Ultrawide { get; set; }
     public int GpuIndex { get; set; } = -1;
@@ -229,6 +232,14 @@ public sealed class Backend
         arguments.Add("--env");
         arguments.Add("KYTY_GPU_HEIGHT");
         arguments.Add(settings.Height.ToString());
+        WindowSizeOptions.RuntimeSize(settings.WindowSize, settings.Width, settings.Height,
+            out var windowWidth, out var windowHeight);
+        arguments.Add("--env");
+        arguments.Add(WindowSizeOptions.WidthVariable);
+        arguments.Add(windowWidth.ToString());
+        arguments.Add("--env");
+        arguments.Add(WindowSizeOptions.HeightVariable);
+        arguments.Add(windowHeight.ToString());
         if (settings.FpsLimit > 0)
         {
             arguments.Add("--env");
