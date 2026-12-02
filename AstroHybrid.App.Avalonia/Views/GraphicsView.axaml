@@ -34,6 +34,10 @@
                       IsCheckedChanged="OnCheckCommitted" />
             <TextBlock Grid.Row="7" Grid.Column="1" Classes="muted"
                        Text="Vulkan FIFO presentation when on; immediate presentation when off." />
+            <CheckBox Grid.Row="8" Grid.Column="1" x:Name="Fixed1080pBox"
+                      Content="Fixed 1080p internal resolution"
+                      ToolTip.Tip="Renders the scene at 1920 × 1080. The game still chooses the temporal output size."
+                      IsCheckedChanged="OnCheckCommitted" />
           </Grid>
         </StackPanel>
       </Border>

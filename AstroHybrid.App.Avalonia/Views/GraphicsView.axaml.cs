@@ -150,6 +150,7 @@ public partial class GraphicsView : UserControl, IPageRefresh
 
         FullscreenBox.IsChecked = _settings.Fullscreen;
         UltrawideBox.IsChecked = _settings.Ultrawide && ultrawideAvailable;
+        Fixed1080pBox.IsChecked = _settings.Fixed1080p;
         VsyncBox.IsChecked = _settings.VSync;
         LowLatencyBox.IsChecked = _settings.LowLatency;
 
@@ -245,6 +246,7 @@ public partial class GraphicsView : UserControl, IPageRefresh
         _settings.FpsLimit = FpsBox.SelectedIndex >= 0 ? FpsValues[FpsBox.SelectedIndex] : 60;
         _settings.Fullscreen = FullscreenBox.IsChecked == true;
         _settings.Ultrawide = UltrawideBox.IsChecked == true && UltrawideBox.IsEnabled;
+        _settings.Fixed1080p = Fixed1080pBox.IsChecked == true;
         _settings.GpuIndex = GpuBox.SelectedIndex > 0 ? GpuBox.SelectedIndex - 1 : -1;
         _settings.VSync = VsyncBox.IsChecked == true;
         _settings.LowLatency = LowLatencyBox.IsChecked == true && LowLatencyBox.IsEnabled;

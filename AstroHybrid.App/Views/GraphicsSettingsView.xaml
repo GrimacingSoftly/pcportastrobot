@@ -129,7 +129,8 @@
                         </Grid>
                         <TextBlock Text="{Binding UltrawideNote}" Style="{StaticResource MutedTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
 
-                        <CheckBox Content="Cap internal resolution to 1080p (saves VRAM on 8–12 GB GPUs)"
+                        <CheckBox Content="Fixed 1080p internal resolution"
+                                  ToolTip="Renders the scene at 1920 × 1080. The game still chooses the temporal output size."
                                   IsChecked="{Binding Fixed1080p}" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,10,0,0"/>
 
                         <!-- Graphics card (issue #24): integrated and discrete adapters can be chosen. -->

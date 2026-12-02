@@ -16,6 +16,7 @@ public sealed class AppSettings
     public string GamePath { get; set; } = "";
     public int Width { get; set; } = 1920;
     public int Height { get; set; } = 1080;
+    public bool Fixed1080p { get; set; }
     public int FpsLimit { get; set; } = 60;
     public bool Fullscreen { get; set; }
     public bool VSync { get; set; }
@@ -207,9 +208,24 @@ public sealed class Backend
             return;
         }
 
+        string executable = VariantName(settings);
+        if (settings.Fixed1080p)
+        {
+            try
+            {
+                executable = AstroHybrid.App.Services.RenderResolutionPatcher.CreateFixed1080pVariant(
+                    Path.Combine(HybridDirectory, executable));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                SetStatus($"Could not prepare Fixed 1080p. {ex.Message}");
+                return;
+            }
+        }
+
         var arguments = new List<string>
         {
-            Script, "run", "--hybrid", "--game", settings.GamePath, "--exe", VariantName(settings),
+            Script, "run", "--hybrid", "--game", settings.GamePath, "--exe", executable,
         };
         if (settings.DirectAudio)
         {
