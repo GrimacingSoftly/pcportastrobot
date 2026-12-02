@@ -50,10 +50,10 @@
     <Compile Include="GameSetupPatchTests.cs" />
     <Compile Include="ShaderPrepTests.cs" />
     <Compile Include="HardwareDetectorTests.cs" />
+    <Compile Include="XessRuntimeTests.cs" />
     <Compile Include="ControllerDetectorTests.cs" />
     <Compile Include="AsyncStagingTests.cs" />
     <Compile Include="UpscalerRecommendationTests.cs" />
-    <Compile Include="XessRuntimeTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\AstroHybrid.App\AstroHybrid.App.csproj">

@@ -13,9 +13,6 @@ namespace AstroHybrid.App.Avalonia.Views;
 
 public partial class GraphicsView : UserControl, IPageRefresh
 {
-    private const string Fsr3Label = "FSR 3.1 - FidelityFX (experimental)";
-    private const string Fsr4Label = "FSR 4.1.2 - FidelityFX (experimental)";
-
     private static readonly (int Width, int Height)[] WidescreenResolutions =
     {
         (1280, 720), (1600, 900), (1920, 1080), (2560, 1440),
@@ -82,6 +79,9 @@ public partial class GraphicsView : UserControl, IPageRefresh
 
         Loaded += (_, _) => RefreshPage();
     }
+
+    private const string Fsr3Label = "FSR 3.1 - FidelityFX (experimental)";
+    private const string Fsr4Label = "FSR 4.1.2 - FidelityFX (experimental)";
 
     public void RefreshPage()
     {

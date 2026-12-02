@@ -5,8 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using AstroHybrid.App.Avalonia.Services;
 
-FsrProviderTests.Run();
-if (!OperatingSystem.IsLinux()) return;
+if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
 var root = Directory.CreateTempSubdirectory("astrohybrid-backend-test-").FullName;
 try
 {
@@ -60,6 +59,7 @@ b.join()
     var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     if (!result.Success || lines.Length != 4000 || lines.Distinct().Count() != 4000)
         throw new Exception("Concurrent setup output was lost or corrupted");
+    FsrProviderTests.Run();
     Console.WriteLine("Linux backend regression checks passed.");
 }
 finally { Directory.Delete(root, true); }
