@@ -16,7 +16,7 @@ The current launcher resolution preset supplies the window dimensions. The game 
 
 The early overlay's Guest output row used the configured display dimensions. Guest video-out now shows the source image that reaches the presenter. Configured display appears separately when the requested dimensions differ from the drawable.
 
-The Windows launcher offers 1280×720 as a window preset. Avalonia's Best Settings also chooses from window sizes using the desktop work area converted to UI units. With display scaling enabled, those values can be smaller than the display mode in pixels. Check the drawable and the temporal pass independently when investigating a 720p report.
+The Windows launcher offers 1280×720 as a window preset. Avalonia's Best Settings also chooses a window preset from the desktop work area. That work area and the desktop mode can have different dimensions. Display scaling and the compositor can affect the actual drawable. Check the drawable and the temporal pass independently when investigating a 720p report. [Avalonia screen work area](https://docs.avaloniaui.net/api/avalonia/platform/screen#workingarea-property)
 
 To collect dimensions for a support report, set `ASTROHYBRID_RESOLUTION_STATS=1` in the game's environment. The runtime logs a histogram of recorded temporal passes every 10 seconds. The video-out, destination picture, swapchain and drawable fields describe the most recent recorded presentation. A histogram can include several different DRS tiers. Counts are pass observations. Use the existing frame-time logs for performance measurement.
 
