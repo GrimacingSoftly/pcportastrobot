@@ -5,7 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using AstroHybrid.App.Avalonia.Services;
 
-if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
+FsrProviderTests.Run();
+if (!OperatingSystem.IsLinux()) return;
 var root = Directory.CreateTempSubdirectory("astrohybrid-backend-test-").FullName;
 try
 {
