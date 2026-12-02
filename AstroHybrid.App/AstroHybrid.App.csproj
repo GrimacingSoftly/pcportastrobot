@@ -93,6 +93,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\TrophiesView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Views\AdvancedSettingsView.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -130,6 +134,15 @@
     <Compile Include="Services\SelfUnwrapper.cs" />
     <Compile Include="Services\GameSetup.cs" />
     <Compile Include="Services\RumbleSetting.cs" />
+    <Compile Include="Services\Trophies\TrophyArchive.cs" />
+    <Compile Include="Services\Trophies\TrophyCatalog.cs" />
+    <Compile Include="Services\Trophies\TrophyNotificationOptions.cs" />
+    <Compile Include="Services\Trophies\TrophyNotifications.cs" />
+    <Compile Include="Services\Trophies\TrophyPackage.cs" />
+    <Compile Include="Services\Trophies\TrophyProgress.cs" />
+    <Compile Include="Services\Trophies\TrophySoundPlayer.cs" />
+    <Compile Include="ViewModels\TrophiesViewModel.cs" />
+    <Compile Include="Views\TrophyPreviewWindow.cs" />
     <Compile Include="ViewModels\ViewModelBase.cs" />
     <Compile Include="ViewModels\RelayCommand.cs" />
     <Compile Include="Converters.cs" />
@@ -154,6 +167,9 @@
     </Compile>
     <Compile Include="Views\ControllerSettingsView.xaml.cs">
       <DependentUpon>ControllerSettingsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\TrophiesView.xaml.cs">
+      <DependentUpon>TrophiesView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\AdvancedSettingsView.xaml.cs">
       <DependentUpon>AdvancedSettingsView.xaml</DependentUpon>
