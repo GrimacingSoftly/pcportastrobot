@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <Compile Include="..\AstroHybrid.App\Models\CheatCatalog.cs" Link="Models\CheatCatalog.cs" />
   </ItemGroup>
 
   <!-- The Home badge shows the build commit. The shipped folder is not a git
