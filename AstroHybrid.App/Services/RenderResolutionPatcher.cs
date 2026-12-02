@@ -14,7 +14,7 @@ namespace AstroHybrid.App.Services
         // PR #231 identified the tier-0 switches and tables. Cover the shared case
         // for tiers 1 and 2 as well as tiers 3 and 4, while leaving the temporal
         // output and its history arrays under the game's control.
-        private static readonly Site[] Sites =
+        private static readonly Site[] Fixed1080pSites =
         {
             new Site("return switch cases 0, 3 and 4",
                 "C70780070000C70638040000C3C707000D0000C70650070000C3C707000F0000C70670080000C3",
@@ -32,14 +32,29 @@ namespace AstroHybrid.App.Services
                 3, Array.Empty<int>(), new[] { 0, 4, 8, 12, 16 })
         };
 
-        internal static string CreateFixed1080pVariant(string sourcePath)
+        // Select tier 4 where the game publishes the active render tier. This keeps
+        // the 4K allocations for both TAA history images and selects the 4K output.
+        private static readonly Site[] Fixed4KSites =
+        {
+            new Site("render tier selection",
+                "80B8D58A30000074108B80B093300039C80F846FFDFFFFEB0E8B83F023000039C8",
+                "80B8D58A300000EB108B80B093300039C80F846FFDFFFFEB0EB8040000009039C8")
+        };
+
+        internal static string CreateFixed1080pVariant(string sourcePath) =>
+            CreateVariant(sourcePath, "Fixed1080p", "Fixed 1080p", Fixed1080pSites);
+
+        internal static string CreateFixed4KVariant(string sourcePath) =>
+            CreateVariant(sourcePath, "Fixed4K", "Fixed 4K", Fixed4KSites);
+
+        private static string CreateVariant(string sourcePath, string suffix, string mode, Site[] sites)
         {
             var sourceFile = new FileInfo(sourcePath);
-            string name = Path.GetFileNameWithoutExtension(sourceFile.Name) + "-Fixed1080p" + sourceFile.Extension;
+            string name = Path.GetFileNameWithoutExtension(sourceFile.Name) + "-" + suffix + sourceFile.Extension;
             string destination = Path.Combine(sourceFile.DirectoryName!, name);
 
             using var source = sourceFile.Open(FileMode.Open, FileAccess.Read, FileShare.Read);
-            var found = FindSites(source);
+            var found = FindSites(source, mode, sites);
             var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
@@ -47,13 +62,12 @@ namespace AstroHybrid.App.Services
                 using (var variant = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     source.CopyTo(variant);
-                    using var writer = new BinaryWriter(variant);
                     foreach (var pair in found)
                     {
                         foreach (long match in pair.Value)
                         {
-                            WriteDimensions(variant, writer, match, pair.Key.Widths, FixedWidth);
-                            WriteDimensions(variant, writer, match, pair.Key.Heights, FixedHeight);
+                            variant.Position = match;
+                            variant.Write(pair.Key.Replacement, 0, pair.Key.Replacement.Length);
                         }
                     }
                     variant.Flush(flushToDisk: true);
@@ -77,10 +91,10 @@ namespace AstroHybrid.App.Services
             }
         }
 
-        private static Dictionary<Site, List<long>> FindSites(FileStream source)
+        private static Dictionary<Site, List<long>> FindSites(FileStream source, string mode, Site[] sites)
         {
-            var offsets = Sites.ToDictionary(site => site, site => new List<long>(site.Count));
-            int overlap = Sites.Max(site => site.Signature.Length) - 1;
+            var offsets = sites.ToDictionary(site => site, site => new List<long>(site.Count));
+            int overlap = sites.Max(site => site.Signature.Length) - 1;
             const int blockSize = 256 * 1024;
             var buffer = new byte[blockSize + overlap];
             long baseOffset = 0;
@@ -94,7 +108,7 @@ namespace AstroHybrid.App.Services
                     if (count == 0) break;
                     length += count;
                 }
-                foreach (var site in Sites)
+                foreach (var site in sites)
                 {
                     int limit = Math.Min(blockSize, length - site.Signature.Length + 1);
                     int next = 0;
@@ -106,50 +120,66 @@ namespace AstroHybrid.App.Services
                         if (!site.Matches(buffer, match)) continue;
                         offsets[site].Add(baseOffset + match);
                         if (offsets[site].Count > site.Count)
-                            throw Unsupported(site, "more");
+                            throw Unsupported(mode, site, "more");
                     }
                 }
                 baseOffset += blockSize;
                 source.Position = baseOffset;
             }
-            foreach (var site in Sites)
+            foreach (var site in sites)
             {
                 if (offsets[site].Count != site.Count)
-                    throw Unsupported(site, offsets[site].Count.ToString(CultureInfo.InvariantCulture));
+                    throw Unsupported(mode, site, offsets[site].Count.ToString(CultureInfo.InvariantCulture));
             }
             return offsets;
         }
 
-        private static InvalidDataException Unsupported(Site site, string found) =>
-            new InvalidDataException($"This executable does not support Fixed 1080p internal resolution. Expected {site.Count} {site.Name} match(es), found {found}. Turn off Fixed 1080p to use the game's dynamic resolution.");
-
-        private static void WriteDimensions(Stream variant, BinaryWriter writer, long match,
-            int[] slots, int size)
-        {
-            foreach (int slot in slots)
-            {
-                variant.Position = match + slot;
-                writer.Write(size);
-            }
-        }
+        private static InvalidDataException Unsupported(string mode, Site site, string found) =>
+            new InvalidDataException($"This executable does not support {mode} internal resolution. Expected {site.Count} {site.Name} match(es), found {found}. Select Dynamic (game) to use the game's dynamic resolution.");
 
         private sealed class Site
         {
             internal readonly string Name;
             internal readonly byte[] Signature;
+            internal readonly byte[] Replacement;
             internal readonly int Count;
-            internal readonly int[] Widths;
-            internal readonly int[] Heights;
 
             internal Site(string name, string hex, int count, int[] widths, int[] heights)
             {
                 Name = name;
                 Count = count;
-                Widths = widths;
-                Heights = heights;
-                Signature = new byte[hex.Length / 2];
-                for (int i = 0; i < Signature.Length; i++)
-                    Signature[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+                Signature = Parse(hex);
+                Replacement = (byte[])Signature.Clone();
+                using var writer = new BinaryWriter(new MemoryStream(Replacement));
+                WriteDimensions(writer, widths, FixedWidth);
+                WriteDimensions(writer, heights, FixedHeight);
+            }
+
+            internal Site(string name, string hex, string replacement)
+            {
+                Name = name;
+                Count = 1;
+                Signature = Parse(hex);
+                Replacement = Parse(replacement);
+                if (Signature.Length != Replacement.Length)
+                    throw new ArgumentException("A game patch needs equal-length signatures and replacements.");
+            }
+
+            private static byte[] Parse(string hex)
+            {
+                var bytes = new byte[hex.Length / 2];
+                for (int i = 0; i < bytes.Length; i++)
+                    bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+                return bytes;
+            }
+
+            private static void WriteDimensions(BinaryWriter writer, int[] slots, int size)
+            {
+                foreach (int slot in slots)
+                {
+                    writer.BaseStream.Position = slot;
+                    writer.Write(size);
+                }
             }
 
             internal bool Matches(byte[] buffer, int match)

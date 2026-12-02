@@ -116,7 +116,7 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Style="{StaticResource BodyTextStyle}" Text="Resolution" VerticalAlignment="Center" Width="150"/>
+                            <TextBlock Grid.Row="0" Style="{StaticResource BodyTextStyle}" Text="Display resolution" VerticalAlignment="Center" Width="150"/>
                             <ComboBox Grid.Row="0" Grid.Column="1"
                                       ItemsSource="{Binding ResolutionLabels}" SelectedIndex="{Binding ResolutionIndex}"
                                       Style="{StaticResource ModernComboBoxStyle}" HorizontalAlignment="Left" Width="400"/>
@@ -129,9 +129,12 @@
                         </Grid>
                         <TextBlock Text="{Binding UltrawideNote}" Style="{StaticResource MutedTextStyle}" Margin="0,6,0,0" TextWrapping="Wrap"/>
 
-                        <CheckBox Content="Fixed 1080p internal resolution"
-                                  ToolTip="Renders the scene at 1920 × 1080. The game still chooses the temporal output size."
-                                  IsChecked="{Binding Fixed1080p}" Style="{StaticResource ModernCheckBoxStyle}" Margin="0,10,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Text="Internal resolution" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" Width="150"/>
+                            <ComboBox ItemsSource="{Binding RenderResolutionLabels}" SelectedIndex="{Binding RenderResolutionIndex}"
+                                      Style="{StaticResource ModernComboBoxStyle}" Width="400"
+                                      ToolTip="Fixed 4K also selects the game's 4K temporal output. Presentation follows the display settings."/>
+                        </StackPanel>
 
                         <!-- Graphics card (issue #24): integrated and discrete adapters can be chosen. -->
                         <Grid Margin="0,12,0,0">

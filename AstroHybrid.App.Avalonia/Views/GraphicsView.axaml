@@ -11,7 +11,7 @@
 
           <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                 RowSpacing="10">
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="Resolution" Classes="body"
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Display resolution" Classes="body"
                        VerticalAlignment="Center" />
             <ComboBox Grid.Row="0" Grid.Column="1" x:Name="ResolutionBox" Width="300"
                       HorizontalAlignment="Left" SelectionChanged="OnCommitted" />
@@ -34,10 +34,11 @@
                       IsCheckedChanged="OnCheckCommitted" />
             <TextBlock Grid.Row="7" Grid.Column="1" Classes="muted"
                        Text="Vulkan FIFO presentation when on; immediate presentation when off." />
-            <CheckBox Grid.Row="8" Grid.Column="1" x:Name="Fixed1080pBox"
-                      Content="Fixed 1080p internal resolution"
-                      ToolTip.Tip="Renders the scene at 1920 × 1080. The game still chooses the temporal output size."
-                      IsCheckedChanged="OnCheckCommitted" />
+            <TextBlock Grid.Row="8" Grid.Column="0" Text="Internal resolution" Classes="body"
+                       VerticalAlignment="Center" />
+            <ComboBox Grid.Row="8" Grid.Column="1" x:Name="RenderResolutionBox" Width="300"
+                      HorizontalAlignment="Left" SelectionChanged="OnCommitted"
+                      ToolTip.Tip="Fixed 4K also selects the game's 4K temporal output. Presentation follows the display settings." />
           </Grid>
         </StackPanel>
       </Border>

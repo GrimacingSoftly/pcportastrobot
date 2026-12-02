@@ -56,6 +56,9 @@ namespace AstroHybrid.App.Models
         [JsonPropertyName("fixed1080p")]
         public bool Fixed1080p { get; set; } = false;
 
+        [JsonPropertyName("fixed4K")]
+        public bool Fixed4K { get; set; } = false;
+
         [JsonPropertyName("lowlatency")]
         public bool LowLatency { get; set; } = false;
 

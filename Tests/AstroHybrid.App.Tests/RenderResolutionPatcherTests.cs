@@ -63,9 +63,45 @@ namespace AstroHybrid.App.Tests
             Assert.Equal(2, Directory.GetFiles(_runtime).Length);
         }
 
-        private Dictionary<string, string> LaunchEnvironment(bool fixed1080p)
+        [Fact]
+        public void Fixed4KLaunchSelectsTheActualTierAndPreservesThePresentationRequest()
         {
-            var settings = new AppSettings { Lighting = 1, Size = 3, Fixed1080p = fixed1080p };
+            var (stock, _) = RenderResolutionFixture.Create();
+            var originalSelector = Parse("80B8D58A30000074108B80B093300039C80F846FFDFFFFEB0E8B83F023000039C8");
+            var patchedSelector = Parse("80B8D58A300000EB108B80B093300039C80F846FFDFFFFEB0EB8040000009039C8");
+            string source = Path.Combine(_runtime, "AstroBot.exe");
+            File.WriteAllBytes(source, Combine(stock, originalSelector));
+
+            var environment = LaunchEnvironment(fixed1080p: false, fixed4K: true);
+            Assert.Equal("AstroBot-Fixed4K.exe", environment["ASTROHYBRID_EXE"]);
+            Assert.Equal(Combine(stock, patchedSelector), File.ReadAllBytes(Path.Combine(_runtime, environment["ASTROHYBRID_EXE"])));
+            Assert.Equal(Combine(stock, originalSelector), File.ReadAllBytes(source));
+            Assert.Equal("2560", environment["KYTY_GPU_WIDTH"]);
+            Assert.Equal("1440", environment["KYTY_GPU_HEIGHT"]);
+
+            File.WriteAllBytes(source, Combine(Combine(stock, originalSelector), originalSelector));
+            Assert.Throws<InvalidDataException>(() => RenderResolutionPatcher.CreateFixed4KVariant(source));
+        }
+
+        private static byte[] Parse(string hex)
+        {
+            var bytes = new byte[hex.Length / 2];
+            for (int i = 0; i < bytes.Length; i++)
+                bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+            return bytes;
+        }
+
+        private static byte[] Combine(byte[] first, byte[] second)
+        {
+            var bytes = new byte[first.Length + second.Length];
+            Buffer.BlockCopy(first, 0, bytes, 0, first.Length);
+            Buffer.BlockCopy(second, 0, bytes, first.Length, second.Length);
+            return bytes;
+        }
+
+        private Dictionary<string, string> LaunchEnvironment(bool fixed1080p, bool fixed4K = false)
+        {
+            var settings = new AppSettings { Lighting = 1, Size = 3, Fixed1080p = fixed1080p, Fixed4K = fixed4K };
             var method = typeof(LauncherService).GetMethod("BuildEnvironmentVariables", BindingFlags.Instance | BindingFlags.NonPublic);
             return (Dictionary<string, string>)method!.Invoke(new LauncherService(_root), new object?[] { settings, null, null })!;
         }

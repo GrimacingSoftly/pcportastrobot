@@ -17,6 +17,7 @@ public sealed class AppSettings
     public int Width { get; set; } = 1920;
     public int Height { get; set; } = 1080;
     public bool Fixed1080p { get; set; }
+    public bool Fixed4K { get; set; }
     public int FpsLimit { get; set; } = 60;
     public bool Fullscreen { get; set; }
     public bool VSync { get; set; }
@@ -209,16 +210,18 @@ public sealed class Backend
         }
 
         string executable = VariantName(settings);
-        if (settings.Fixed1080p)
+        if (settings.Fixed4K || settings.Fixed1080p)
         {
             try
             {
-                executable = AstroHybrid.App.Services.RenderResolutionPatcher.CreateFixed1080pVariant(
-                    Path.Combine(HybridDirectory, executable));
+                string path = Path.Combine(HybridDirectory, executable);
+                executable = settings.Fixed4K
+                    ? AstroHybrid.App.Services.RenderResolutionPatcher.CreateFixed4KVariant(path)
+                    : AstroHybrid.App.Services.RenderResolutionPatcher.CreateFixed1080pVariant(path);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                SetStatus($"Could not prepare Fixed 1080p. {ex.Message}");
+                SetStatus($"Could not prepare the selected internal resolution. {ex.Message}");
                 return;
             }
         }

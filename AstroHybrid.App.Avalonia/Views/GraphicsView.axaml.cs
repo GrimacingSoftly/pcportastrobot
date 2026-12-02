@@ -15,22 +15,22 @@ public partial class GraphicsView : UserControl, IPageRefresh
 {
     private static readonly (int Width, int Height)[] WidescreenResolutions =
     {
-        (1280, 720), (1600, 900), (1920, 1080), (2560, 1440),
+        (1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160),
     };
 
     private static readonly string[] WidescreenLabels =
     {
-        "1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440",
+        "1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160",
     };
 
     private static readonly (int Width, int Height)[] UltrawideResolutions =
     {
-        (1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (2560, 1080), (3440, 1440),
+        (1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160), (2560, 1080), (3440, 1440),
     };
 
     private static readonly string[] UltrawideLabels =
     {
-        "1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "2560 x 1080 (21:9)", "3440 x 1440 (21:9)",
+        "1280 x 720", "1600 x 900", "1920 x 1080", "2560 x 1440", "3840 x 2160", "2560 x 1080 (21:9)", "3440 x 1440 (21:9)",
     };
 
     private static readonly int[] FpsValues = { 30, 35, 45, 50, 55, 60, 0 };
@@ -61,6 +61,7 @@ public partial class GraphicsView : UserControl, IPageRefresh
 
         FpsBox.ItemsSource = FpsLabels;
         OverlayBox.ItemsSource = OverlayLabels;
+        RenderResolutionBox.ItemsSource = new[] { "Dynamic (game)", "Fixed 1920 × 1080", "Fixed 3840 × 2160" };
 
         // Windows-only rows keep the WPF labels and values so the page reads the
         // same; they are disabled and explained underneath.
@@ -150,7 +151,7 @@ public partial class GraphicsView : UserControl, IPageRefresh
 
         FullscreenBox.IsChecked = _settings.Fullscreen;
         UltrawideBox.IsChecked = _settings.Ultrawide && ultrawideAvailable;
-        Fixed1080pBox.IsChecked = _settings.Fixed1080p;
+        RenderResolutionBox.SelectedIndex = _settings.Fixed4K ? 2 : _settings.Fixed1080p ? 1 : 0;
         VsyncBox.IsChecked = _settings.VSync;
         LowLatencyBox.IsChecked = _settings.LowLatency;
 
@@ -246,7 +247,11 @@ public partial class GraphicsView : UserControl, IPageRefresh
         _settings.FpsLimit = FpsBox.SelectedIndex >= 0 ? FpsValues[FpsBox.SelectedIndex] : 60;
         _settings.Fullscreen = FullscreenBox.IsChecked == true;
         _settings.Ultrawide = UltrawideBox.IsChecked == true && UltrawideBox.IsEnabled;
-        _settings.Fixed1080p = Fixed1080pBox.IsChecked == true;
+        if (RenderResolutionBox.SelectedIndex >= 0)
+        {
+            _settings.Fixed1080p = RenderResolutionBox.SelectedIndex == 1;
+            _settings.Fixed4K = RenderResolutionBox.SelectedIndex == 2;
+        }
         _settings.GpuIndex = GpuBox.SelectedIndex > 0 ? GpuBox.SelectedIndex - 1 : -1;
         _settings.VSync = VsyncBox.IsChecked == true;
         _settings.LowLatency = LowLatencyBox.IsChecked == true && LowLatencyBox.IsEnabled;
@@ -275,7 +280,8 @@ public partial class GraphicsView : UserControl, IPageRefresh
         var bestHeight = 720;
         foreach (var candidate in WidescreenResolutions)
         {
-            if (candidate.Item1 <= available.Width && candidate.Item2 <= available.Height)
+            // Best Settings keeps its 1440p limit. Users can select a 4K display explicitly.
+            if (candidate.Width <= 2560 && candidate.Width <= available.Width && candidate.Height <= available.Height)
             {
                 bestWidth = candidate.Item1;
                 bestHeight = candidate.Item2;
