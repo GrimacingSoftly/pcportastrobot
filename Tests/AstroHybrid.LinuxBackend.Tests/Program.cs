@@ -9,6 +9,7 @@ if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
 var root = Directory.CreateTempSubdirectory("astrohybrid-backend-test-").FullName;
 try
 {
+    DisplaySizeTests.Check();
     var scripts = Path.Combine(root, "Tools", "linux");
     Directory.CreateDirectory(scripts);
     var backend = new Backend(root);
