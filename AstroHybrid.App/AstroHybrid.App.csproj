@@ -133,6 +133,8 @@
     <Compile Include="Services\GameSetup.cs" />
     <Compile Include="Services\RumbleSetting.cs" />
     <Compile Include="Services\KeyBindings.cs" />
+    <Compile Include="Services\Bc7.cs" />
+    <Compile Include="Services\KeyboardPrompts.cs" />
     <Compile Include="ViewModels\ViewModelBase.cs" />
     <Compile Include="ViewModels\RelayCommand.cs" />
     <Compile Include="Converters.cs" />
@@ -178,6 +180,10 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Resources\controller-prompts.bin">
       <LogicalName>AstroHybrid.App.Resources.controller-prompts.bin</LogicalName>
+    </EmbeddedResource>
+    <!-- Selawik Bold (SIL OFL) for the keyboard button prompts (Services/KeyboardPrompts.cs). -->
+    <EmbeddedResource Include="..\AstroHybrid.App.Avalonia\Assets\Fonts\selawkb.ttf">
+      <LogicalName>AstroHybrid.App.Resources.selawkb.ttf</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
