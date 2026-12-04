@@ -447,6 +447,8 @@ namespace AstroHybrid.App.Services
 
         internal Dictionary<string, string> BuildEnvironmentVariables(AppSettings settings, string? selectedGpuName, string? selectedGpuVendor)
         {
+            ApplyControllerPrompts(settings);
+
             var env = new Dictionary<string, string>();
 
             // Graphics card (issue #24): an explicit choice names the card, for kyty_gpu.dll (Kyty patch
@@ -684,6 +686,37 @@ namespace AstroHybrid.App.Services
                    File.Exists(Path.Combine(folder, "sl.reflex.dll")) &&
                    File.Exists(Path.Combine(folder, "sl.pcl.dll")) &&
                    File.Exists(Path.Combine(folder, "nvngx_dlssg.dll"));
+        }
+
+        // Xbox prompts: patch the game's own icons and text into mods/; the dump and user mods are never modified.
+        private void ApplyControllerPrompts(AppSettings settings)
+        {
+            var archivePath = Path.Combine(_rootDirectory, "Build", "RunHybrid", "app0.zar");
+            ZArchiveReader? archive = null;
+            try
+            {
+                Func<string, byte[]?>? reader = null;
+                if (File.Exists(archivePath))
+                {
+                    reader = guest =>
+                    {
+                        archive ??= ZArchiveReader.Open(archivePath);
+                        return archive.Entries.TryGetValue(guest, out var entry)
+                            ? archive.ReadEntry(entry, CancellationToken.None)
+                            : null;
+                    };
+                }
+                ControllerPrompts.Sync(_rootDirectory, settings.ControllerPrompts, reader,
+                    new[] { settings.GameDumpPath }, AppendDebugLog);
+            }
+            catch (Exception ex)
+            {
+                AppendDebugLog($"controller prompts skipped: {ex.Message}");
+            }
+            finally
+            {
+                archive?.Dispose();
+            }
         }
 
         // AMD's FSR frame generation runtime next to the game (the loader the FSR upscaler uses as well, and

@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using AstroHybrid.App.Models;
+using AstroHybrid.App.Services;
 
 namespace AstroHybrid.App.Avalonia.Services;
 
@@ -40,6 +41,7 @@ public sealed class AppSettings
 
     // Controller
     public string ControllerPref { get; set; } = "auto";
+    public int ControllerPrompts { get; set; }
     public int RumblePercent { get; set; } = 100;
     public bool RumbleSwitchBoost { get; set; }
     public bool DsWirelessSpeaker { get; set; }
@@ -145,6 +147,7 @@ public sealed class Backend
     public AppSettings LoadSettings()
     {
         var settings = _store.Load();
+        if (settings.ControllerPrompts != 0 && settings.ControllerPrompts != 1) settings.ControllerPrompts = 0;
         _gamePath = settings.GamePath;
         return settings;
     }
@@ -225,6 +228,16 @@ public sealed class Backend
         {
             SetStatus("Setup required");
             return;
+        }
+
+        try
+        {
+            ControllerPrompts.Sync(Root, settings.ControllerPrompts, null,
+                new[] { settings.GamePath }, line => GameOutput?.Invoke(line));
+        }
+        catch (Exception exception)
+        {
+            GameOutput?.Invoke($"Controller prompts skipped: {exception.Message}");
         }
 
         var arguments = new List<string>

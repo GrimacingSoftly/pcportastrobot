@@ -54,6 +54,7 @@
     <Compile Include="HardwareDetectorTests.cs" />
     <Compile Include="XessRuntimeTests.cs" />
     <Compile Include="ControllerDetectorTests.cs" />
+    <Compile Include="ControllerPromptsTests.cs" />
     <Compile Include="AsyncStagingTests.cs" />
     <Compile Include="UpscalerRecommendationTests.cs" />
     <Compile Include="SettingsPersistenceTests.cs" />
