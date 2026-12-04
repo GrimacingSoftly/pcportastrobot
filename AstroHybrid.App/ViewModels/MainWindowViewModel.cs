@@ -19,6 +19,7 @@ namespace AstroHybrid.App.ViewModels
         GraphicsSettings,
         ControllerSettings,
         CheatsSettings,
+        Trophies,
         AdvancedSettings,
         Installation
     }
