@@ -1,4 +1,4 @@
-From 4f2531525d6d4f29443452138129c6e4fbf42584 Mon Sep 17 00:00:00 2001
+From 3f50ea80a24076a98597797dbc7b4700f124b412 Mon Sep 17 00:00:00 2001
 From: AstroHybrid contributors <noreply@localhost>
 Date: Wed, 2 Dec 2026 01:38:01 -0300
 Subject: [PATCH] feat(hybrid): trophy notifications from AnyPS5's trophy store
@@ -15,11 +15,11 @@ A relay thread reads the host's new unlocks through fetch_trophy_unlock, resolve
  src/hybrid/kytyGpuBridge.cpp                  |  10 +
  src/hybrid/trophies/astroTrophyNotice.h       | 521 ++++++++++++++++++
  src/hybrid/trophies/astroTrophyNoticeDraw.h   | 157 ++++++
- src/hybrid/trophies/astroTrophyRelay.cpp      | 176 ++++++
+ src/hybrid/trophies/astroTrophyRelay.cpp      | 180 ++++++
  src/hybrid/trophies/astroTrophyRelay.h        |  32 ++
  src/hybrid/trophies/astroTrophySound.h        |  85 +++
  tests/AstroTrophyNoticeTests.cpp              | 291 ++++++++++
- 13 files changed, 1405 insertions(+), 242 deletions(-)
+ 13 files changed, 1409 insertions(+), 242 deletions(-)
  create mode 100644 src/hybrid/trophies/astroTrophyNotice.h
  create mode 100644 src/hybrid/trophies/astroTrophyNoticeDraw.h
  create mode 100644 src/hybrid/trophies/astroTrophyRelay.cpp
@@ -1335,10 +1335,10 @@ index 00000000..42046a83
 +#endif // KYTY_HYBRID_TROPHIES_ASTROTROPHYNOTICEDRAW_H_
 diff --git a/src/hybrid/trophies/astroTrophyRelay.cpp b/src/hybrid/trophies/astroTrophyRelay.cpp
 new file mode 100644
-index 00000000..f49880b6
+index 00000000..c09aade6
 --- /dev/null
 +++ b/src/hybrid/trophies/astroTrophyRelay.cpp
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,180 @@
 +#include "hybrid/trophies/astroTrophyRelay.h"
 +
 +#include "common/emulatorConfig.h"
@@ -1408,11 +1408,15 @@ index 00000000..f49880b6
 +					return;
 +				}
 +			}
++#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
 +			try {
 +				DrainUnlocks();
 +			} catch (const std::exception& error) {
 +				std::fprintf(stderr, "[trophy] notification skipped: %s\n", error.what());
 +			}
++#else
++			DrainUnlocks();
++#endif
 +		}
 +	}
 +
