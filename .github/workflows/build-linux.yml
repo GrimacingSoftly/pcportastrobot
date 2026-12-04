@@ -3,6 +3,11 @@ name: Build Native Linux x64 Release
 on:
   workflow_dispatch:
     inputs:
+      tests_only:
+        description: "Run launcher regressions without rebuilding native artifacts"
+        type: boolean
+        required: false
+        default: false
       release_tag:
         description: "Optional GitHub Release tag to attach the Linux tarball to (e.g. v1.2.25)"
         required: false
@@ -10,13 +15,30 @@ on:
       version:
         description: "Package version string (e.g. 1.2.25)"
         required: false
-        default: "1.2.32"
+        default: "1.2.34"
 
 permissions:
   contents: write
 
 jobs:
+  regression-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Check Linux launcher behavior
+        run: |
+          set -euo pipefail
+          dotnet run --project Tests/AstroHybrid.LinuxBackend.Tests -c Release
+          dotnet run --project Tests/AstroHybrid.LinuxUpdater.Tests -c Release
+          dotnet run --project Tests/AstroHybrid.LinuxWatchdog.Tests -c Release
+          python3 -m unittest discover -s Tests -p 'test_linux*.py'
+
   build-anyps5:
+    if: ${{ !inputs.tests_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -71,6 +93,7 @@ jobs:
           path: dist/anyps5-setup/
 
   build-kyty-gpu:
+    if: ${{ !inputs.tests_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -116,6 +139,7 @@ jobs:
           path: Build/kyty-gpu/kyty_gpu.so
 
   build-gui:
+    if: ${{ !inputs.tests_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -143,7 +167,7 @@ jobs:
           path: dist/astrohybrid-gui/
 
   package-linux-x64:
-    needs: [build-anyps5, build-kyty-gpu, build-gui]
+    needs: [regression-tests, build-anyps5, build-kyty-gpu, build-gui]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
