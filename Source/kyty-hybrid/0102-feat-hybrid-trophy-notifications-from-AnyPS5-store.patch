@@ -1,4 +1,4 @@
-From 3dc0f328c0d3bcee4d96b813de6c13e0798186d6 Mon Sep 17 00:00:00 2001
+From 4f2531525d6d4f29443452138129c6e4fbf42584 Mon Sep 17 00:00:00 2001
 From: AstroHybrid contributors <noreply@localhost>
 Date: Wed, 2 Dec 2026 01:38:01 -0300
 Subject: [PATCH] feat(hybrid): trophy notifications from AnyPS5's trophy store
@@ -28,10 +28,10 @@ A relay thread reads the host's new unlocks through fetch_trophy_unlock, resolve
  create mode 100644 tests/AstroTrophyNoticeTests.cpp
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 699a5ab8..38433174 100644
+index 226b804c..cfee5d53 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -332,6 +332,8 @@ file(GLOB kyty_emulator_src CONFIGURE_DEPENDS
+@@ -334,6 +334,8 @@ file(GLOB kyty_emulator_src CONFIGURE_DEPENDS
  	"${KYTY_SOURCE_DIR}/graphics/presentation/window/*.h"
  	"${KYTY_SOURCE_DIR}/kernel/*.cpp"
  	"${KYTY_SOURCE_DIR}/kernel/*.h"
@@ -40,7 +40,7 @@ index 699a5ab8..38433174 100644
  	"${KYTY_SOURCE_DIR}/loader/*.cpp"
  	"${KYTY_SOURCE_DIR}/loader/*.h"
  )
-@@ -668,6 +670,11 @@ add_executable(archive_file_tests EXCLUDE_FROM_ALL
+@@ -670,6 +672,11 @@ add_executable(archive_file_tests EXCLUDE_FROM_ALL
  target_link_libraries(archive_file_tests common ZArchive::zarchive)
  target_include_directories(archive_file_tests PRIVATE ${inc_headers})
  
@@ -89,12 +89,12 @@ index 8b7b318e..c7c871d0 100644
  } // namespace Libs::Graphics
  
 diff --git a/src/graphics/presentation/systemOverlay.cpp b/src/graphics/presentation/systemOverlay.cpp
-index 4f167529..2087604c 100644
+index 56537333..fe8e5da3 100644
 --- a/src/graphics/presentation/systemOverlay.cpp
 +++ b/src/graphics/presentation/systemOverlay.cpp
-@@ -11,6 +11,9 @@
- #include "graphics/presentation/ddsImage.h"
- #include "graphics/presentation/performanceOverlay.h"
+@@ -13,6 +13,9 @@
+ #include "hybrid/cheats/astroCheatMenu.h"
+ #include "hybrid/cheats/astroCheatRuntime.h"
  #include "graphics/presentation/window/hostInput.h"
 +#include "hybrid/trophies/astroTrophyNoticeDraw.h"
 +#include "hybrid/trophies/astroTrophyRelay.h"
@@ -102,7 +102,7 @@ index 4f167529..2087604c 100644
  #include "imgui.h"
  #include "imgui_impl_vulkan.h"
  #include "imgui_internal.h"
-@@ -238,50 +241,15 @@ bool                         g_input_lifecycle_active     = false;
+@@ -240,50 +243,15 @@ bool                         g_input_lifecycle_active     = false;
  bool                         g_controller_captured        = false;
  OverlaySession               g_session;
  SDL_Window*                  g_input_window               = nullptr;
@@ -156,7 +156,7 @@ index 4f167529..2087604c 100644
  // ImGui's built-in font covers Latin only. Merge installed fonts for the selected console language.
  void AddSystemFontFallbacks(ImGuiIO& io) {
  	io.Fonts->AddFontDefault();
-@@ -853,14 +821,22 @@ bool ProcessSystemOverlayInput(const SDL_Event& event) {
+@@ -857,14 +825,22 @@ bool ProcessSystemOverlayInput(const SDL_Event& event) {
  	}
  }
  
@@ -183,7 +183,7 @@ index 4f167529..2087604c 100644
  struct SystemOverlay::Impl {
  	enum class TouchParticleIcon : uint8_t { Square, Triangle, Cross, Circle };
  
-@@ -879,11 +855,7 @@ struct SystemOverlay::Impl {
+@@ -883,11 +859,7 @@ struct SystemOverlay::Impl {
  	explicit Impl(GraphicContext& context): graphics(context) {}
  
  	~Impl() {
@@ -196,7 +196,7 @@ index 4f167529..2087604c 100644
  		ReleaseVulkan();
  		if (imgui_context != nullptr) {
  			ImGui::SetCurrentContext(imgui_context);
-@@ -928,44 +900,6 @@ struct SystemOverlay::Impl {
+@@ -932,44 +904,6 @@ struct SystemOverlay::Impl {
  		drawing_cursor_image = LoadTouchCursorImage("drawing.png");
  	}
  
@@ -241,7 +241,7 @@ index 4f167529..2087604c 100644
  	std::unique_ptr<ImTextureData> LoadTouchCursorImage(std::string_view filename) {
  		const char* base_path = SDL_GetBasePath();
  		if (base_path == nullptr) {
-@@ -1015,37 +949,23 @@ struct SystemOverlay::Impl {
+@@ -1019,37 +953,23 @@ struct SystemOverlay::Impl {
  		return texture;
  	}
  
@@ -290,7 +290,7 @@ index 4f167529..2087604c 100644
  	void FinishSplash() {
  		g_splash_active.store(false, std::memory_order_release);
  		if (splash_dds[0] || splash_dds[1]) {
-@@ -1672,7 +1592,8 @@ struct SystemOverlay::Impl {
+@@ -1676,7 +1596,8 @@ struct SystemOverlay::Impl {
  		}
  	}
  
@@ -300,7 +300,7 @@ index 4f167529..2087604c 100644
  		std::erase_if(retired_trophy_images, [](const auto& texture) {
  			if (texture->Status != ImTextureStatus_Destroyed) {
  				return false;
-@@ -1680,126 +1601,52 @@ struct SystemOverlay::Impl {
+@@ -1684,126 +1605,52 @@ struct SystemOverlay::Impl {
  			ImGui::UnregisterUserTexture(texture.get());
  			return true;
  		});
@@ -471,17 +471,17 @@ index 4f167529..2087604c 100644
  	}
  
  	bool PrepareFrame(vk::Extent2D frame_extent, vk::Format format, uint32_t image_count) {
-@@ -1839,7 +1686,8 @@ struct SystemOverlay::Impl {
+@@ -1846,7 +1693,8 @@ struct SystemOverlay::Impl {
  		ImGui_ImplVulkan_NewFrame();
  		ImGui::NewFrame();
  		DrawSplash(frame_extent);
 -		const float performance_bottom = DrawPerformanceOverlay(graphics, frame_extent);
 +		float       performance_left   = 0.0f;
 +		const float performance_bottom = DrawPerformanceOverlay(graphics, frame_extent, &performance_left);
+ 		astro::cheats::menu::Draw(performance_bottom);
  		GetOverlaySnapshot(&snapshot);
  		if (has_overlay && snapshot.session == prepared_session) {
- 			if (snapshot.session.kind == OverlayKind::Dialog) {
-@@ -1848,7 +1696,11 @@ struct SystemOverlay::Impl {
+@@ -1856,7 +1704,11 @@ struct SystemOverlay::Impl {
  				DrawIme(snapshot.ime, frame_extent);
  			}
  		}
@@ -494,7 +494,7 @@ index 4f167529..2087604c 100644
  		DrawTouchPadCursor(GetHostInputTouchPadVisualState());
  		ImGui::Render();
  		extent = frame_extent;
-@@ -1917,17 +1769,24 @@ struct SystemOverlay::Impl {
+@@ -1925,17 +1777,24 @@ struct SystemOverlay::Impl {
  	std::vector<TouchTrailSegment>              trail_segments;
  	static constexpr std::size_t                MAX_TOUCH_PARTICLES      = 64;
  	static constexpr std::size_t                MAX_TOUCH_TRAIL_SEGMENTS = 128;
@@ -602,10 +602,10 @@ index 295bdf38..8f38671b 100644
  static_assert(offsetof(KytyGpuPacket, dw_num) == 8, "KytyGpuPacket layout");
  static_assert(offsetof(KytyGpuPacket, flags) == 12, "KytyGpuPacket layout");
 diff --git a/src/hybrid/kytyGpuBridge.cpp b/src/hybrid/kytyGpuBridge.cpp
-index 5d9aa65f..6e9e05fa 100644
+index d8fd6530..ae1c91ec 100644
 --- a/src/hybrid/kytyGpuBridge.cpp
 +++ b/src/hybrid/kytyGpuBridge.cpp
-@@ -37,6 +37,7 @@
+@@ -38,6 +38,7 @@
  #include "loader/symbolDatabase.h"
  #include "loader/timer.h"
  #include "loader/x64InstructionEmulator.h"
@@ -613,7 +613,7 @@ index 5d9aa65f..6e9e05fa 100644
  
  #include <SDL3/SDL.h>
  
-@@ -619,6 +620,13 @@ void RendererThread() {
+@@ -643,6 +644,13 @@ void RendererThread() {
  			options.fullscreen_enabled  = true;
  			options.hide_cursor_enabled = true;
  		}
@@ -627,7 +627,7 @@ index 5d9aa65f..6e9e05fa 100644
  		if (const char* rumble = std::getenv("ASTROHYBRID_RUMBLE_SCALE"); rumble != nullptr && rumble[0] != '\0') {
  			options.controller_vibration_intensity =
  			    static_cast<uint32_t>(std::clamp(std::atoi(rumble), 0, 100));
-@@ -704,6 +712,7 @@ int ApiStartGraphics() {
+@@ -744,6 +752,7 @@ int ApiStartGraphics() {
  		Log(2, "start_graphics: Kyty's renderer did not come up within 120 s");
  		return KYTY_GPU_E_STATE;
  	}
@@ -635,7 +635,7 @@ index 5d9aa65f..6e9e05fa 100644
  	if (g_host.deliver_event != nullptr && !StartProxy()) {
  		return KYTY_GPU_E_STATE;
  	}
-@@ -753,6 +762,7 @@ void ApiShutdown() {
+@@ -794,6 +803,7 @@ void ApiShutdown() {
  			Log(2, "shutdown: SDL_PushEvent failed: %s", SDL_GetError());
  		}
  	}
@@ -1942,5 +1942,5 @@ index 00000000..ea7e6cf4
 +	return 0;
 +}
 -- 
-2.49.0.windows.1
+2.55.0.windows.5
 

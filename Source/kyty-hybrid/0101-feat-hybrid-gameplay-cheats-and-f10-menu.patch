@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From cd2b5a882ca22fdb002af0d22d2ad20e123a8561 Mon Sep 17 00:00:00 2001
 From: AstroHybrid contributors <noreply@localhost>
 Date: Tue, 1 Dec 2026 00:00:00 -0300
 Subject: [PATCH] feat(hybrid): optional gameplay cheats and an F10 menu
@@ -8,8 +8,31 @@ Hero and Hover parameter blocks and the coin counter of PPSA21567
 01.019.000, gates every value on the verified build mask, applies changes on the game
 thread, and never patches executable code. It is unavailable on builds it cannot verify. The menu uses the existing ImGui context and
 Vulkan backend; F10 opens it even when the FPS overlay is off.
-
 ---
+ CMakeLists.txt                                |   2 +
+ src/graphics/presentation/systemOverlay.cpp   |  14 +-
+ .../presentation/window/hostInput.cpp         |  31 +-
+ src/graphics/presentation/window/hostInput.h  |   1 +
+ src/graphics/presentation/window/window.cpp   | 103 ++-
+ src/hybrid/cheats/astroCheatMenu.cpp          | 529 +++++++++++
+ src/hybrid/cheats/astroCheatMenu.h            |  23 +
+ src/hybrid/cheats/astroCheatRuntime.cpp       | 851 ++++++++++++++++++
+ src/hybrid/cheats/astroCheatRuntime.h         |  30 +
+ src/hybrid/cheats/astro_cheat_menu_logic.h    | 413 +++++++++
+ src/hybrid/cheats/astro_cheats.h              | 400 ++++++++
+ src/hybrid/cheats/astro_param_tree.h          | 243 +++++
+ src/hybrid/kytyGpuBridge.cpp                  |  21 +
+ src/hybrid/kytyGpuNids.inc                    |   6 +-
+ tools/hybrid/build_kyty_gpu.py                |   5 +-
+ 15 files changed, 2659 insertions(+), 13 deletions(-)
+ create mode 100644 src/hybrid/cheats/astroCheatMenu.cpp
+ create mode 100644 src/hybrid/cheats/astroCheatMenu.h
+ create mode 100644 src/hybrid/cheats/astroCheatRuntime.cpp
+ create mode 100644 src/hybrid/cheats/astroCheatRuntime.h
+ create mode 100644 src/hybrid/cheats/astro_cheat_menu_logic.h
+ create mode 100644 src/hybrid/cheats/astro_cheats.h
+ create mode 100644 src/hybrid/cheats/astro_param_tree.h
+
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 699a5ab8..226b804c 100644
 --- a/CMakeLists.txt
@@ -84,10 +107,10 @@ index 4f167529..56537333 100644
  		if (has_overlay && snapshot.session == prepared_session) {
  			if (snapshot.session.kind == OverlayKind::Dialog) {
 diff --git a/src/graphics/presentation/window/hostInput.cpp b/src/graphics/presentation/window/hostInput.cpp
-index 80d64eea..f5138210 100644
+index d1848f0c..3a6c1217 100644
 --- a/src/graphics/presentation/window/hostInput.cpp
 +++ b/src/graphics/presentation/window/hostInput.cpp
-@@ -1055,8 +1055,35 @@ void HostInputToggleMouseToJoystick() {
+@@ -1077,8 +1077,35 @@ void HostInputToggleMouseToJoystick() {
  	LOGF("Mouse to right stick: enabled (F7 to release)\n");
  }
  
@@ -124,7 +147,7 @@ index 80d64eea..f5138210 100644
  		const auto now_ms = SDL_GetTicks();
  		if (has_event && !g_mouse.enabled && IsCursorActivity(*event) &&
  		    SDL_GetWindowFromEvent(event) == g_mouse_window) {
-@@ -1080,7 +1107,7 @@ static void FinishHostEvent(SDL_Event* event, bool has_event) {
+@@ -1102,7 +1129,7 @@ static void FinishHostEvent(SDL_Event* event, bool has_event) {
  bool HostInputWaitEvent(SDL_Event* event, int max_wait_ms) {
  	// -1 waits without a deadline (until max_wait_ms below).
  	int timeout = g_input_pulse.Poll(SDL_GetTicks(), ApplyHostKey);
@@ -146,7 +169,7 @@ index eae937e4..9ddc43d5 100644
  [[nodiscard]] bool HostInputDrainEvent(SDL_Event* event);
  
 diff --git a/src/graphics/presentation/window/window.cpp b/src/graphics/presentation/window/window.cpp
-index 52631708..e9062717 100644
+index 7ab531e4..5ec3b09c 100644
 --- a/src/graphics/presentation/window/window.cpp
 +++ b/src/graphics/presentation/window/window.cpp
 @@ -1,4 +1,4 @@
@@ -155,9 +178,9 @@ index 52631708..e9062717 100644
  
  #include "common/assert.h"
  #include "common/common.h"
-@@ -20,11 +20,13 @@
- #include "graphics/presentation/videoOut.h"
+@@ -21,11 +21,13 @@
  #include "graphics/presentation/window/hostInput.h"
+ #include "graphics/presentation/window/windowFit.h"
  #include "graphics/presentation/window/windowInternal.h"
 +#include "hybrid/cheats/astroCheatMenu.h"
  #include "kytyGitVersion.h"
@@ -169,7 +192,7 @@ index 52631708..e9062717 100644
  #include <cstdlib>
  #include <cstring>
  #include <filesystem>
-@@ -394,6 +396,9 @@ void WindowContext::RefreshSizeFromWindow() {
+@@ -443,6 +445,9 @@ void WindowContext::RefreshSizeFromWindow() {
  	}
  }
  
@@ -179,7 +202,7 @@ index 52631708..e9062717 100644
  /// Dispatches a single SDL window event and keeps `minimized` up to date.
  /// Sets `minimized = true` on HIDDEN/MINIMIZED or non-positive sizes;
  /// clears it on RESTORED/MAXIMIZED, positive PIXEL_SIZE_CHANGED, SHOWN, or EXPOSED.
-@@ -476,6 +481,8 @@ void WindowContext::ProcessWindowEvent(const SDL_WindowEvent& event) {
+@@ -528,6 +533,8 @@ void WindowContext::ProcessWindowEvent(const SDL_WindowEvent& event) {
  			break;
  		case SDL_EVENT_WINDOW_FOCUS_LOST:
  			LOGF("Window %" PRIu32 " lost keyboard focus\n", window_event.windowID);
@@ -188,7 +211,7 @@ index 52631708..e9062717 100644
  			break;
  		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
  			LOGF("Window %" PRIu32 " closed\n", window_event.windowID);
-@@ -511,26 +518,108 @@ void WindowContext::ProcessDisplayEvent(const SDL_DisplayEvent& display) {
+@@ -563,26 +570,108 @@ void WindowContext::ProcessDisplayEvent(const SDL_DisplayEvent& display) {
  	}
  }
  
@@ -300,7 +323,7 @@ index 52631708..e9062717 100644
  					Controller::CycleKeyboardPlayer();
  				}
  				return;
-@@ -557,6 +646,11 @@ void WindowContext::ProcessEvent(double time_s) {
+@@ -609,6 +698,11 @@ void WindowContext::ProcessEvent(double time_s) {
  			default: break;
  		}
  	}
@@ -312,7 +335,7 @@ index 52631708..e9062717 100644
  	if (ProcessSystemOverlayInput(*event)) {
  		return;
  	}
-@@ -815,6 +909,7 @@ void WindowContext::Run() {
+@@ -867,6 +961,7 @@ void WindowContext::Run() {
  	auto               title_frames      = loop.presented_frames.load(std::memory_order_relaxed);
  
  	while (!loop.need_exit) {
@@ -2852,7 +2875,7 @@ index 00000000..475f4b3b
 +
 +} // namespace astro::cheats
 diff --git a/src/hybrid/kytyGpuBridge.cpp b/src/hybrid/kytyGpuBridge.cpp
-index 5d9aa65f..b98113e7 100644
+index 72f9514d..d8fd6530 100644
 --- a/src/hybrid/kytyGpuBridge.cpp
 +++ b/src/hybrid/kytyGpuBridge.cpp
 @@ -12,6 +12,7 @@
@@ -2863,7 +2886,7 @@ index 5d9aa65f..b98113e7 100644
  #include "hybrid/kytyGpuApi.h"
  
  #include "common/abi.h"
-@@ -436,7 +437,24 @@ int KYTY_SYSV_ABI BridgeVideoOutAddFlipEvent(int64_t equeue, int handle, void* u
+@@ -438,7 +439,24 @@ int KYTY_SYSV_ABI BridgeVideoOutAddFlipEvent(int64_t equeue, int handle, void* u
  	return added;
  }
  
@@ -2888,7 +2911,7 @@ index 5d9aa65f..b98113e7 100644
  	if (std::strcmp(name, "BridgeAgcDriverAddEqEvent") == 0) {
  		return reinterpret_cast<void*>(&BridgeAgcDriverAddEqEvent);
  	}
-@@ -743,6 +761,7 @@ void ClosePadAudioStreams() {
+@@ -765,6 +783,7 @@ void ClosePadAudioStreams() {
  }
  
  void ApiShutdown() {
@@ -2896,7 +2919,7 @@ index 5d9aa65f..b98113e7 100644
  	std::lock_guard lock(g_lifecycle);
  	g_shutdown_requested.store(true, std::memory_order_release);
  	ClosePadAudioStreams();
-@@ -787,6 +806,7 @@ int ApiSubmitDcb(const KytyGpuPacket* packet) {
+@@ -809,6 +828,7 @@ int ApiSubmitDcb(const KytyGpuPacket* packet) {
  	if (g_state.load() != State::Graphics) {
  		return KYTY_GPU_E_STATE;
  	}
@@ -2904,7 +2927,7 @@ index 5d9aa65f..b98113e7 100644
  	return Libs::Graphics::Gen5Driver::AgcDriverSubmitDcb(
  	    reinterpret_cast<const Libs::Graphics::Gen5Driver::Packet*>(packet));
  }
-@@ -795,6 +815,7 @@ int ApiSubmitAcb(uint32_t queue, const KytyGpuPacket* packet) {
+@@ -817,6 +837,7 @@ int ApiSubmitAcb(uint32_t queue, const KytyGpuPacket* packet) {
  	if (g_state.load() != State::Graphics) {
  		return KYTY_GPU_E_STATE;
  	}
@@ -2954,3 +2977,6 @@ index 39fad630..19e8afb4 100644
  # Kyty core sources the hybrid branch changes: compiled here with kyty_emulator's flags, their
  # objects replace the emulator's in the link (the emulator build directory stays as it is).
  HYBRID_SOURCES = (
+-- 
+2.55.0.windows.5
+
