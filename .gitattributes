@@ -3,3 +3,5 @@
 
 # git am --keep-cr needs LF patch files, including on Git for Windows.
 *.patch text eol=lf
+# Pipeline lists (keys and hashes only, no game code) are binary.
+*.kyplst binary

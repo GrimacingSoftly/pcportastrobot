@@ -180,6 +180,34 @@ namespace AstroHybrid.App.Tests
             throw new DirectoryNotFoundException("Repository root with Run-AstroHybrid.bat not found");
         }
 
+        [Fact]
+        public void HybridListIsPreparedAfterTheShippedList()
+        {
+            Assert.Equal(new[] { "1" }, ShaderPrep.ListSettings(_root));
+            File.WriteAllText(ShaderPrep.HybridListPath(_root), "hybrid");
+            Assert.Equal(new[] { "1", Path.Combine("PipelineLists", ShaderPrep.HybridListFile) }, ShaderPrep.ListSettings(_root));
+            File.Delete(ShaderPrep.ListPath(_root));
+            Assert.Equal(new[] { Path.Combine("PipelineLists", ShaderPrep.HybridListFile) }, ShaderPrep.ListSettings(_root));
+            Assert.True(ShaderPrep.Needed(_root, Variables()));
+            File.Delete(ShaderPrep.HybridListPath(_root));
+            Assert.Empty(ShaderPrep.ListSettings(_root));
+            Assert.False(ShaderPrep.Needed(_root, Variables()));
+        }
+
+        [Fact]
+        public void HybridListInvalidatesMarkerOnlyWhenPresentOrChanged()
+        {
+            var settings = Variables();
+            ShaderPrep.MarkDone(_root, settings);
+            Assert.False(ShaderPrep.Needed(_root, settings));       // no hybrid list: the existing key is unchanged
+            File.WriteAllText(ShaderPrep.HybridListPath(_root), "hybrid");
+            Assert.True(ShaderPrep.Needed(_root, settings));        // a new hybrid list prepares again
+            ShaderPrep.MarkDone(_root, settings);
+            Assert.False(ShaderPrep.Needed(_root, settings));
+            File.AppendAllText(ShaderPrep.HybridListPath(_root), " updated");
+            Assert.True(ShaderPrep.Needed(_root, settings));        // and so does an updated one
+        }
+
         public void Dispose() => Directory.Delete(_root, recursive: true);
     }
 }
