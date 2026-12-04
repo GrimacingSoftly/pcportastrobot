@@ -187,6 +187,12 @@ namespace AstroHybrid.App.Services
                 AppendDebugLog("Shader preparation: could not read the environment of Run-AstroHybrid.bat; using u59-preset.json and the launcher settings.");
                 ApplyPresetEnvironment(psi, runHybridPath, variables);
             }
+            var package = GameSetup.ReadApp0Image(runHybridPath);
+            if (!psi.EnvironmentVariables.ContainsKey("APS5_APP0_IMAGE") && package != null)
+                psi.EnvironmentVariables["APS5_APP0_IMAGE"] = package;
+            var aliasesPath = Path.Combine(runHybridPath, "app0-aliases.txt");
+            if (!psi.EnvironmentVariables.ContainsKey("APS5_PATH_ALIASES") && File.Exists(aliasesPath))
+                psi.EnvironmentVariables["APS5_PATH_ALIASES"] = aliasesPath;
             psi.EnvironmentVariables["APS5_GPU_ENGINE"] = "kyty";
             psi.EnvironmentVariables["KYTY_GPU_HOST_MODULE"] = "astrohybrid_host.dll";
             psi.EnvironmentVariables["KYTY_HANG_WATCHDOG"] = "0";
