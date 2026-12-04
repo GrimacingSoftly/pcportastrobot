@@ -9,22 +9,22 @@ Hero and Hover parameter blocks and the coin counter of PPSA21567
 thread, and never patches executable code. It is unavailable on builds it cannot verify. The menu uses the existing ImGui context and
 Vulkan backend; F10 opens it even when the FPS overlay is off.
 ---
- CMakeLists.txt                                |   2 +
- src/graphics/presentation/systemOverlay.cpp   |  14 +-
- .../presentation/window/hostInput.cpp         |  31 +-
- src/graphics/presentation/window/hostInput.h  |   1 +
- src/graphics/presentation/window/window.cpp   | 103 ++-
- src/hybrid/cheats/astroCheatMenu.cpp          | 529 +++++++++++
- src/hybrid/cheats/astroCheatMenu.h            |  23 +
- src/hybrid/cheats/astroCheatRuntime.cpp       | 851 ++++++++++++++++++
- src/hybrid/cheats/astroCheatRuntime.h         |  30 +
- src/hybrid/cheats/astro_cheat_menu_logic.h    | 413 +++++++++
- src/hybrid/cheats/astro_cheats.h              | 400 ++++++++
- src/hybrid/cheats/astro_param_tree.h          | 243 +++++
- src/hybrid/kytyGpuBridge.cpp                  |  21 +
- src/hybrid/kytyGpuNids.inc                    |   6 +-
- tools/hybrid/build_kyty_gpu.py                |   5 +-
- 15 files changed, 2659 insertions(+), 13 deletions(-)
+ CMakeLists.txt                                |    2 +
+ src/graphics/presentation/systemOverlay.cpp   |   14 +-
+ .../presentation/window/hostInput.cpp         |   31 +-
+ src/graphics/presentation/window/hostInput.h  |    1 +
+ src/graphics/presentation/window/window.cpp   |  103 +-
+ src/hybrid/cheats/astroCheatMenu.cpp          |  531 +++++++++
+ src/hybrid/cheats/astroCheatMenu.h            |   23 +
+ src/hybrid/cheats/astroCheatRuntime.cpp       | 1024 +++++++++++++++++
+ src/hybrid/cheats/astroCheatRuntime.h         |   33 +
+ src/hybrid/cheats/astro_cheat_menu_logic.h    |  413 +++++++
+ src/hybrid/cheats/astro_cheats.h              |  479 ++++++++
+ src/hybrid/cheats/astro_param_tree.h          |  243 ++++
+ src/hybrid/kytyGpuBridge.cpp                  |   21 +
+ src/hybrid/kytyGpuNids.inc                    |    6 +-
+ tools/hybrid/build_kyty_gpu.py                |    5 +-
+ 15 files changed, 2916 insertions(+), 13 deletions(-)
  create mode 100644 src/hybrid/cheats/astroCheatMenu.cpp
  create mode 100644 src/hybrid/cheats/astroCheatMenu.h
  create mode 100644 src/hybrid/cheats/astroCheatRuntime.cpp
@@ -345,10 +345,10 @@ index 7ab531e4..5ec3b09c 100644
  				timer.Pause();
 diff --git a/src/hybrid/cheats/astroCheatMenu.cpp b/src/hybrid/cheats/astroCheatMenu.cpp
 new file mode 100644
-index 00000000..1690f288
+index 00000000..af5806fe
 --- /dev/null
 +++ b/src/hybrid/cheats/astroCheatMenu.cpp
-@@ -0,0 +1,529 @@
+@@ -0,0 +1,531 @@
 +#include "hybrid/cheats/astroCheatMenu.h"
 +
 +#include "hybrid/cheats/astro_cheat_menu_logic.h"
@@ -867,8 +867,10 @@ index 00000000..1690f288
 +        const bool ps_symbols = font != nullptr && font->IsGlyphInFont(0x00D7) && font->IsGlyphInFont(0x25CB);
 +        ImGui::TextColored(dim, "Up/Down select   Left/Right change");
 +        ImGui::TextColored(dim, "%s", PromptLine(ps_symbols));
-+        if (supported == 0) {
-+            ImGui::TextWrapped("The game parameter tree is not ready or this build is not supported. Cheats stay Off.");
++        if (supported != (uint32_t{1} << kCheatCount) - 1u) {
++            char status[192] = {};
++            runtime::StatusLine(status, sizeof(status));
++            if (status[0] != '\0') ImGui::TextWrapped("%s", status);
 +        }
 +    }
 +    ImGui::End();
@@ -909,10 +911,10 @@ index 00000000..954dc90e
 +} // namespace astro::cheats::menu
 diff --git a/src/hybrid/cheats/astroCheatRuntime.cpp b/src/hybrid/cheats/astroCheatRuntime.cpp
 new file mode 100644
-index 00000000..5180ed9c
+index 00000000..a5adc12d
 --- /dev/null
 +++ b/src/hybrid/cheats/astroCheatRuntime.cpp
-@@ -0,0 +1,851 @@
+@@ -0,0 +1,1024 @@
 +#include "astroCheatRuntime.h"
 +#include "astro_param_tree.h"
 +
@@ -946,6 +948,14 @@ index 00000000..5180ed9c
 +using ParamMemory = cheats::ParamMemory;
 +using ParamHeader = cheats::ParamHeader;
 +using ParamKind = cheats::ParamKind;
++
++#if defined(_WIN32)
++constexpr char kPlatform[] = "windows";
++#elif defined(__linux__)
++constexpr char kPlatform[] = "linux";
++#else
++constexpr char kPlatform[] = "other";
++#endif
 +
 +#if defined(_WIN32)
 +
@@ -1009,14 +1019,48 @@ index 00000000..5180ed9c
 +    return forced != 0 ? forced : reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 +}
 +
-+uint32_t ModuleImageSize(uintptr_t base) {
-+    if (base == 0 || !MemoryReadable(nullptr, base, sizeof(IMAGE_DOS_HEADER))) return 0;
++constexpr size_t kMaxImageSections = 96;
++
++struct ImageLayout {
++    uint32_t size_of_image = 0;
++    size_t count = 0;
++    std::array<cheats::ImageSection, kMaxImageSections> sections{};
++};
++
++// nullptr when read; "unreadable" is retried, any other answer is final for this image.
++const char* ReadImageLayout(uintptr_t base, ImageLayout* layout) {
++    if (!MemoryReadable(nullptr, base, sizeof(IMAGE_DOS_HEADER))) return "unreadable";
 +    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) return 0;
++    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) return "not a PE image";
 +    const uintptr_t nt_address = base + static_cast<uintptr_t>(dos->e_lfanew);
-+    if (!MemoryReadable(nullptr, nt_address, sizeof(IMAGE_NT_HEADERS))) return 0;
-+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(nt_address);
-+    return nt->Signature == IMAGE_NT_SIGNATURE ? nt->OptionalHeader.SizeOfImage : 0;
++    if (!MemoryReadable(nullptr, nt_address, sizeof(IMAGE_NT_HEADERS64))) return "unreadable";
++    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(nt_address);
++    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
++        nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
++        return "not an x64 PE image";
++    }
++    const size_t count = nt->FileHeader.NumberOfSections;
++    if (count == 0 || count > kMaxImageSections) return "unexpected section count";
++    const uintptr_t first = nt_address + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
++    if (!MemoryReadable(nullptr, first, count * sizeof(IMAGE_SECTION_HEADER))) return "unreadable";
++    const auto* headers = reinterpret_cast<const IMAGE_SECTION_HEADER*>(first);
++    layout->size_of_image = nt->OptionalHeader.SizeOfImage;
++    layout->count = count;
++    for (size_t i = 0; i < count; ++i) {
++        const uint32_t size = headers[i].Misc.VirtualSize != 0 ? headers[i].Misc.VirtualSize : headers[i].SizeOfRawData;
++        layout->sections[i] = {headers[i].VirtualAddress, size, headers[i].Characteristics};
++    }
++    return nullptr;
++}
++
++void ExecutableName(char* out, size_t size) {
++    char path[MAX_PATH] = {};
++    const DWORD length = GetModuleFileNameA(nullptr, path, MAX_PATH);
++    const char* name = path;
++    for (DWORD i = 0; i < length; ++i) {
++        if (path[i] == '\\' || path[i] == '/') name = path + i + 1;
++    }
++    std::snprintf(out, size, "%s", length == 0 ? "unknown" : name);
 +}
 +
 +uint32_t CurrentThreadId() {
@@ -1108,19 +1152,34 @@ index 00000000..5180ed9c
 +    return true;
 +}
 +
++#endif
++
++#if !defined(_WIN32)
++
++struct ImageLayout {
++    uint32_t size_of_image = 0;
++    size_t count = 0;
++    std::array<cheats::ImageSection, 1> sections{};
++};
++
++// The ELF addresses of the parameter globals are not verified, so no base is ever offered.
 +uintptr_t ModuleBase() { return 0; }
-+uint32_t ModuleImageSize(uintptr_t) { return 0; }
++const char* ReadImageLayout(uintptr_t, ImageLayout*) { return "unsupported platform"; }
++void ExecutableName(char* out, size_t size) { std::snprintf(out, size, "%s", "unknown"); }
++
++#endif
++
++#if defined(__linux__)
++
 +uint32_t CurrentThreadId() { return static_cast<uint32_t>(gettid()); }
 +bool ThreadAlive(uint32_t) { return true; }
 +
-+#else
++#elif !defined(_WIN32)
 +
 +bool MemoryReadable(void*, uintptr_t, size_t) { return false; }
 +bool MemoryWritable(void*, uintptr_t, size_t) { return false; }
 +bool MemoryRead(void*, uintptr_t, void*, size_t) { return false; }
 +bool MemoryWrite(void*, uintptr_t, const void*, size_t) { return false; }
-+uintptr_t ModuleBase() { return 0; }
-+uint32_t ModuleImageSize(uintptr_t) { return 0; }
 +uint32_t CurrentThreadId() { return 1; }
 +bool ThreadAlive(uint32_t) { return true; }
 +
@@ -1289,7 +1348,11 @@ index 00000000..5180ed9c
 +    uint64_t tick = 0;
 +    uintptr_t image_base = 0;
 +    ImageState image = ImageState::Unknown;
++    const char* image_problem = nullptr;
 +    uintptr_t manager_root = 0;
++    std::atomic<uint8_t> availability{static_cast<uint8_t>(cheats::Availability::NotStarted)};
++    char detail[160] = {};
++    uint32_t logged_mask = 0;
 +
 +    RootState hero{"Hero", cheats::kHeroHash};
 +    RootState move{"Move", cheats::kMoveHash};
@@ -1339,15 +1402,15 @@ index 00000000..5180ed9c
 +    root.found_hash = 0;
 +    root.kind = 0;
 +    if (address == 0) {
-+        root.problem = "global is null: the game has not built this block yet";
++        root.problem = "not built";
 +    } else {
 +        cheats::ParamHeader header;
 +        if (!cheats::ReadParamHeader(g_memory, address, &header)) {
-+            root.problem = "header unreadable or misaligned";
++            root.problem = "unreadable";
 +        } else {
 +            root.found_hash = header.hash;
 +            root.kind = header.kind;
-+            if (!cheats::IsGroup(header)) root.problem = "not a group node";
++            if (!cheats::IsGroup(header)) root.problem = "not a group";
 +            else if (check_hash && header.hash != root.hash) root.problem = "hash mismatch";
 +            else root.problem = nullptr;
 +        }
@@ -1389,28 +1452,71 @@ index 00000000..5180ed9c
 +    return std::getenv(Info(cheat).environment);
 +}
 +
++struct ImageVerdict {
++    ImageState state;  // Unknown: memory could not be read yet, try again later
++    const char* reason;
++    const char* item;
++};
++
 +// The exact code that publishes the globals must be present; anything else is another build.
++ImageVerdict VerifyImage(uintptr_t base, ImageLayout& layout) {
++    if (const char* problem = ReadImageLayout(base, &layout)) {
++        const bool retry = std::string_view(problem) == "unreadable";
++        return {retry ? ImageState::Unknown : ImageState::Rejected, "PE headers", problem};
++    }
++    const cheats::ImageProblem placement = cheats::ImageLayoutProblem(
++        std::span<const cheats::ImageSection>(layout.sections.data(), layout.count), layout.size_of_image);
++    if (placement.reason != nullptr) return {ImageState::Rejected, placement.reason, placement.item};
++    for (const cheats::ImageBytes& check : cheats::kImageChecks) {
++        const size_t length = cheats::CheckLength(check);
++        std::array<uint8_t, 96> code{};
++        if (length > code.size()) return {ImageState::Rejected, "signature too long", check.name};
++        if (!MemoryRead(nullptr, base + check.rva, code.data(), length)) return {ImageState::Unknown, "signature unreadable", check.name};
++        if (!cheats::ImageBytesMatch(check, code.data(), length)) return {ImageState::Rejected, "signature mismatch", check.name};
++    }
++    return {ImageState::Verified, nullptr, ""};
++}
++
++void SetAvailability(cheats::Availability availability, const char* detail) {
++    RuntimeData& data = Data();
++    const uint32_t mask = data.supported.load(std::memory_order_relaxed);
++    const auto previous = static_cast<cheats::Availability>(data.availability.load(std::memory_order_relaxed));
++    const bool same_detail = std::string_view(data.detail) == detail;
++    if (previous == availability && same_detail && mask == data.logged_mask) return;
++    data.availability.store(static_cast<uint8_t>(availability), std::memory_order_relaxed);
++    std::snprintf(data.detail, sizeof(data.detail), "%s", detail);
++    data.logged_mask = mask;
++    std::fprintf(stderr, "Cheats: %s%s%s, mask 0x%02x\n", cheats::AvailabilityName(availability),
++                 detail[0] != '\0' ? ": " : "", detail, mask);
++}
++
 +bool ImageVerified(uintptr_t base) {
 +    RuntimeData& data = Data();
 +    if (base == data.image_base && data.image != ImageState::Unknown) {
 +        return data.image == ImageState::Verified;
 +    }
 +    data.image_base = base;
-+    data.image = ImageState::Rejected;
-+    const char* failed = nullptr;
-+    const uint32_t size = ModuleImageSize(base);
-+    if (size != cheats::kImageSize) failed = "image size";
-+    for (const cheats::ImageBytes& check : cheats::kImageChecks) {
-+        if (failed != nullptr) break;
-+        const size_t length = std::max<size_t>(check.bytes.size(), check.global_rva != 0 ? 7 : 0);
-+        std::array<uint8_t, 96> code{};
-+        if (length > code.size() || !MemoryRead(nullptr, base + check.rva, code.data(), length) ||
-+            !cheats::ImageBytesMatch(check, code.data(), length)) {
-+            failed = check.name;
-+        }
++    ImageLayout layout;
++    const ImageVerdict verdict = VerifyImage(base, layout);
++    data.image = verdict.state;
++    char name[64] = {};
++    ExecutableName(name, sizeof(name));
++    if (verdict.state == ImageState::Verified) {
++        std::fprintf(stderr, "Cheats: executable %s verified: SizeOfImage 0x%x, %zu sections, %zu signatures\n", name,
++                     layout.size_of_image, layout.count, std::size(cheats::kImageChecks));
++        data.image_problem = nullptr;
++        return true;
 +    }
-+    if (failed == nullptr) data.image = ImageState::Verified;
-+    return failed == nullptr;
++    char detail[sizeof(data.detail)] = {};
++    std::snprintf(detail, sizeof(detail), "%s (%s)", verdict.reason, verdict.item);
++    if (data.image_problem != verdict.item) {
++        std::fprintf(stderr, "Cheats: executable %s %s: %s, SizeOfImage 0x%x, %zu sections\n", name,
++                     verdict.state == ImageState::Unknown ? "not readable yet" : "rejected", detail,
++                     layout.size_of_image, layout.count);
++        data.image_problem = verdict.item;
++    }
++    SetAvailability(cheats::Availability::ExecutableRejected, detail);
++    return false;
 +}
 +
 +bool CoinLoad(uintptr_t address, int32_t* value) {
@@ -1477,11 +1583,37 @@ index 00000000..5180ed9c
 +    data.supported.store(0, std::memory_order_relaxed);
 +}
 +
++// Names the roots that are not usable yet, e.g. "Hero not built, coin counter missing".
++void DescribeTree(const RuntimeData& data, char* out, size_t size) {
++    size_t used = 0;
++    out[0] = '\0';
++    for (const RootState* root : {&data.hero, &data.move, &data.speed, &data.jump, &data.hover}) {
++        if (root->Ok() || used >= size) continue;
++        used += static_cast<size_t>(std::snprintf(out + used, size - used, "%s%s %s", used != 0 ? ", " : "", root->name, root->problem));
++    }
++    if (!data.coin_found.load(std::memory_order_relaxed) && used < size) {
++        std::snprintf(out + used, size - used, "%scoin counter missing", used != 0 ? ", " : "");
++    }
++}
++
 +void RefreshLocked() {
 +    RuntimeData& data = Data();
 +    const uintptr_t base = ModuleBase();
 +    // Only the Windows PE produced by the relinker is verified; the Linux ELF layout is not.
-+    if (base == 0 || EnvBuildUnsupported() || !ImageVerified(base)) {
++    if (base == 0) {
++        ClearRoots(data);
++        SetAvailability(cheats::Availability::UnsupportedPlatform, "");
++        return;
++    }
++    if (EnvBuildUnsupported()) {
++        ClearRoots(data);
++        char build[64] = {};
++        std::snprintf(build, sizeof(build), "%s %s", std::getenv("ASTROHYBRID_GAME_TITLE_ID"),
++                      std::getenv("ASTROHYBRID_GAME_VERSION"));
++        SetAvailability(cheats::Availability::UnsupportedBuild, build);
++        return;
++    }
++    if (!ImageVerified(base)) {
 +        ClearRoots(data);
 +        return;
 +    }
@@ -1516,6 +1648,9 @@ index 00000000..5180ed9c
 +    RefreshCoinCounter(base, &mask);
 +
 +    data.supported.store(mask, std::memory_order_relaxed);
++    char tree[sizeof(data.detail)] = {};
++    if (mask != (uint32_t{1} << kCheatCount) - 1u) DescribeTree(data, tree, sizeof(tree));
++    SetAvailability(cheats::AvailabilityFor(mask), tree);
 +}
 +
 +// True while every block the slots were resolved from is the one the game still holds.
@@ -1635,7 +1770,10 @@ index 00000000..5180ed9c
 +        data.saved[i] = value == nullptr ? OffValue(cheat) : ValueFromSaved(cheat, value);
 +    }
 +    data.initialized = true;
-+    std::fprintf(stderr, "Cheats: runtime %s\n", kRuntimeId);
++    const char* title = std::getenv("ASTROHYBRID_GAME_TITLE_ID");
++    const char* version = std::getenv("ASTROHYBRID_GAME_VERSION");
++    std::fprintf(stderr, "Cheats: runtime %s, game %s %s, platform %s\n", kRuntimeId, title != nullptr ? title : "unknown",
++                 version != nullptr ? version : "unknown", kPlatform);
 +}
 +
 +// The thread that serializes every access. It only changes when the owner has exited, which proves
@@ -1652,6 +1790,7 @@ index 00000000..5180ed9c
 +    if (ThreadAlive(owner) || !data.game_thread.compare_exchange_strong(owner, current, std::memory_order_acq_rel)) {
 +        return false;
 +    }
++    std::fprintf(stderr, "Cheats: game thread %u exited; thread %u ticks the runtime now\n", owner, current);
 +    return true;
 +}
 +
@@ -1686,10 +1825,11 @@ index 00000000..5180ed9c
 +    std::lock_guard lock(data.mutex);
 +    if (data.stopped) return;
 +    InitializeLocked();
-+    ++data.tick;
++    if (++data.tick == 1) std::fprintf(stderr, "Cheats: first game tick on thread %u\n", data.game_thread.load(std::memory_order_relaxed));
 +    if (data.stopping.load(std::memory_order_relaxed)) {
 +        data.stopped = true;
 +        RestoreLocked();
++        SetAvailability(cheats::Availability::Stopped, "");
 +        return;
 +    }
 +    const bool refreshed = data.tick % kRefreshEveryTicks == 1 || !RootsCurrent();
@@ -1749,6 +1889,41 @@ index 00000000..5180ed9c
 +    return Label(cheat, MenuValue(cheat));
 +}
 +
++cheats::Availability Status() {
++    return static_cast<cheats::Availability>(Data().availability.load(std::memory_order_relaxed));
++}
++
++void StatusLine(char* out, size_t size) {
++    RuntimeData& data = Data();
++    std::lock_guard lock(data.mutex);
++    const cheats::Availability availability = Status();
++    const char* detail = data.detail;
++    switch (availability) {
++    case cheats::Availability::Ready:
++        if (size != 0) out[0] = '\0';
++        break;
++    case cheats::Availability::TreeNotReady:
++    case cheats::Availability::Partial:
++        std::snprintf(out, size, "Parameter tree not ready: the remaining cheats unlock in a level.");
++        break;
++    case cheats::Availability::UnsupportedBuild:
++        std::snprintf(out, size, "Unsupported game build (%s). Cheats stay Off.", detail);
++        break;
++    case cheats::Availability::ExecutableRejected:
++        std::snprintf(out, size, "Executable verification failed: %s. Cheats stay Off.", detail);
++        break;
++    case cheats::Availability::UnsupportedPlatform:
++        std::snprintf(out, size, "Unsupported platform: cheats are verified only for the Windows executable.");
++        break;
++    case cheats::Availability::NotStarted:
++        std::snprintf(out, size, "Runtime initialization failed: the game has not ticked the cheat runtime yet.");
++        break;
++    case cheats::Availability::Stopped:
++        std::snprintf(out, size, "Runtime stopped. Cheats stay Off.");
++        break;
++    }
++}
++
 +bool CoinCounterFound() {
 +    return Data().coin_found.load(std::memory_order_relaxed);
 +}
@@ -1766,10 +1941,10 @@ index 00000000..5180ed9c
 +} // namespace astro::cheats::runtime
 diff --git a/src/hybrid/cheats/astroCheatRuntime.h b/src/hybrid/cheats/astroCheatRuntime.h
 new file mode 100644
-index 00000000..ffe5d836
+index 00000000..ce56275d
 --- /dev/null
 +++ b/src/hybrid/cheats/astroCheatRuntime.h
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,33 @@
 +// The cheat state shared by the F10 menu and the runtime readers. The saved values come from
 +// the launcher environment; F10 changes are session-only.
 +#pragma once
@@ -1794,6 +1969,9 @@ index 00000000..ffe5d836
 +void ResetAll();
 +uint32_t SupportedMask();
 +const char* ValueText(Cheat cheat);
++Availability Status();
++// What the F10 menu shows while a cheat is unavailable; empty once all five are.
++void StatusLine(char* out, size_t size);
 +
 +bool CoinCounterFound();
 +uint32_t GameThread();
@@ -2221,10 +2399,10 @@ index 00000000..fe1f54fe
 +} // namespace astro::cheats::menu
 diff --git a/src/hybrid/cheats/astro_cheats.h b/src/hybrid/cheats/astro_cheats.h
 new file mode 100644
-index 00000000..617159a9
+index 00000000..03987e35
 --- /dev/null
 +++ b/src/hybrid/cheats/astro_cheats.h
-@@ -0,0 +1,400 @@
+@@ -0,0 +1,479 @@
 +// The cheat registry shared by the launcher, the F10 menu, the runtime hooks and the tests.
 +// One list defines the identifiers, keys, labels, help, allowed values, defaults and build mask.
 +#pragma once
@@ -2567,7 +2745,6 @@ index 00000000..617159a9
 +inline constexpr uint32_t kHeroJumpRva = 0x0f2a8828u;
 +inline constexpr uint32_t kHoverRva = 0x0f2a8918u;
 +inline constexpr uint32_t kGameManagerRva = 0x0f363078u;
-+inline constexpr uint32_t kImageSize = 0x107b3000u;
 +
 +inline constexpr ImageBytes kImageChecks[] = {
 +    {"Hero global store", 0x01d14e26u, kStoreRbx, kHeroRva},
@@ -2618,7 +2795,87 @@ index 00000000..617159a9
 +    return static_cast<int64_t>(check.rva) + 7 + displacement == static_cast<int64_t>(check.global_rva);
 +}
 +
-+inline constexpr char kRuntimeId[] = "AstroHybridCheatRuntime/3";
++constexpr size_t CheckLength(const ImageBytes& check) {
++    return check.global_rva != 0 && check.bytes.size() < 7 ? 7 : check.bytes.size();
++}
++
++struct ImageSection {
++    uint32_t rva;
++    uint32_t size;
++    uint32_t characteristics;
++};
++
++inline constexpr uint32_t kSectionExecute = 0x20000000u;
++inline constexpr uint32_t kSectionRead = 0x40000000u;
++inline constexpr uint32_t kSectionWrite = 0x80000000u;
++
++struct ImageProblem {
++    const char* reason;  // nullptr when the layout fits
++    const char* item;
++};
++
++constexpr const ImageSection* SectionHolding(std::span<const ImageSection> sections, uint32_t rva, size_t length,
++                                             uint32_t size_of_image) {
++    for (const ImageSection& section : sections) {
++        const uint64_t end = uint64_t{section.rva} + section.size;
++        if (rva < section.rva || rva + uint64_t{length} > end) continue;
++        return end <= size_of_image ? &section : nullptr;
++    }
++    return nullptr;
++}
++
++// The relinker appends its own sections after the game's, and adds .amdstub only when it converts
++// AMD-only instructions for Intel CPUs, so SizeOfImage depends on the CPU that ran setup. The game's
++// code and globals keep their RVAs; what must hold is that each sits in a section with its protection.
++constexpr ImageProblem ImageLayoutProblem(std::span<const ImageSection> sections, uint32_t size_of_image) {
++    if (sections.empty()) return {"no section table", ""};
++    for (const ImageBytes& check : kImageChecks) {
++        const ImageSection* code = SectionHolding(sections, check.rva, CheckLength(check), size_of_image);
++        if (code == nullptr || (code->characteristics & (kSectionExecute | kSectionRead)) != (kSectionExecute | kSectionRead)) {
++            return {"code outside an executable section", check.name};
++        }
++        if (check.global_rva == 0) continue;
++        const ImageSection* data = SectionHolding(sections, check.global_rva, sizeof(uint64_t), size_of_image);
++        if (data == nullptr || (data->characteristics & (kSectionRead | kSectionWrite)) != (kSectionRead | kSectionWrite) ||
++            (data->characteristics & kSectionExecute) != 0) {
++            return {"global outside a writable data section", check.name};
++        }
++    }
++    return {nullptr, ""};
++}
++
++// The runtime state the log and the F10 menu report; only Partial and Ready offer any cheat.
++enum class Availability : uint8_t {
++    NotStarted,
++    UnsupportedPlatform,
++    UnsupportedBuild,
++    ExecutableRejected,
++    TreeNotReady,
++    Partial,
++    Ready,
++    Stopped,
++};
++
++constexpr const char* AvailabilityName(Availability availability) {
++    switch (availability) {
++    case Availability::NotStarted: return "runtime initialization failed: no game thread tick yet";
++    case Availability::UnsupportedPlatform: return "unsupported platform";
++    case Availability::UnsupportedBuild: return "unsupported game build";
++    case Availability::ExecutableRejected: return "executable verification failed";
++    case Availability::TreeNotReady: return "parameter tree not ready";
++    case Availability::Partial: return "partly available";
++    case Availability::Ready: return "available";
++    case Availability::Stopped: return "runtime stopped";
++    }
++    return "unknown";
++}
++
++constexpr Availability AvailabilityFor(uint32_t mask) {
++    if (mask == 0) return Availability::TreeNotReady;
++    return mask == (uint32_t{1} << kCheatCount) - 1u ? Availability::Ready : Availability::Partial;
++}
++
++inline constexpr char kRuntimeId[] = "AstroHybridCheatRuntime/4";
 +inline constexpr char kMenuTitle[] = "CHEATS";
 +inline constexpr char kMenuNote[] = "Not saved to the launcher";
 +inline constexpr char kMenuHelp[] = "Changes apply only to this session. F10 closes.";

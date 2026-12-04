@@ -340,7 +340,6 @@ inline constexpr uint32_t kHeroSpeedRva = 0x0f2a8628u;
 inline constexpr uint32_t kHeroJumpRva = 0x0f2a8828u;
 inline constexpr uint32_t kHoverRva = 0x0f2a8918u;
 inline constexpr uint32_t kGameManagerRva = 0x0f363078u;
-inline constexpr uint32_t kImageSize = 0x107b3000u;
 
 inline constexpr ImageBytes kImageChecks[] = {
     {"Hero global store", 0x01d14e26u, kStoreRbx, kHeroRva},
@@ -391,7 +390,87 @@ constexpr bool ImageBytesMatch(const ImageBytes& check, const uint8_t* code, siz
     return static_cast<int64_t>(check.rva) + 7 + displacement == static_cast<int64_t>(check.global_rva);
 }
 
-inline constexpr char kRuntimeId[] = "AstroHybridCheatRuntime/3";
+constexpr size_t CheckLength(const ImageBytes& check) {
+    return check.global_rva != 0 && check.bytes.size() < 7 ? 7 : check.bytes.size();
+}
+
+struct ImageSection {
+    uint32_t rva;
+    uint32_t size;
+    uint32_t characteristics;
+};
+
+inline constexpr uint32_t kSectionExecute = 0x20000000u;
+inline constexpr uint32_t kSectionRead = 0x40000000u;
+inline constexpr uint32_t kSectionWrite = 0x80000000u;
+
+struct ImageProblem {
+    const char* reason;  // nullptr when the layout fits
+    const char* item;
+};
+
+constexpr const ImageSection* SectionHolding(std::span<const ImageSection> sections, uint32_t rva, size_t length,
+                                             uint32_t size_of_image) {
+    for (const ImageSection& section : sections) {
+        const uint64_t end = uint64_t{section.rva} + section.size;
+        if (rva < section.rva || rva + uint64_t{length} > end) continue;
+        return end <= size_of_image ? &section : nullptr;
+    }
+    return nullptr;
+}
+
+// The relinker appends its own sections after the game's, and adds .amdstub only when it converts
+// AMD-only instructions for Intel CPUs, so SizeOfImage depends on the CPU that ran setup. The game's
+// code and globals keep their RVAs; what must hold is that each sits in a section with its protection.
+constexpr ImageProblem ImageLayoutProblem(std::span<const ImageSection> sections, uint32_t size_of_image) {
+    if (sections.empty()) return {"no section table", ""};
+    for (const ImageBytes& check : kImageChecks) {
+        const ImageSection* code = SectionHolding(sections, check.rva, CheckLength(check), size_of_image);
+        if (code == nullptr || (code->characteristics & (kSectionExecute | kSectionRead)) != (kSectionExecute | kSectionRead)) {
+            return {"code outside an executable section", check.name};
+        }
+        if (check.global_rva == 0) continue;
+        const ImageSection* data = SectionHolding(sections, check.global_rva, sizeof(uint64_t), size_of_image);
+        if (data == nullptr || (data->characteristics & (kSectionRead | kSectionWrite)) != (kSectionRead | kSectionWrite) ||
+            (data->characteristics & kSectionExecute) != 0) {
+            return {"global outside a writable data section", check.name};
+        }
+    }
+    return {nullptr, ""};
+}
+
+// The runtime state the log and the F10 menu report; only Partial and Ready offer any cheat.
+enum class Availability : uint8_t {
+    NotStarted,
+    UnsupportedPlatform,
+    UnsupportedBuild,
+    ExecutableRejected,
+    TreeNotReady,
+    Partial,
+    Ready,
+    Stopped,
+};
+
+constexpr const char* AvailabilityName(Availability availability) {
+    switch (availability) {
+    case Availability::NotStarted: return "runtime initialization failed: no game thread tick yet";
+    case Availability::UnsupportedPlatform: return "unsupported platform";
+    case Availability::UnsupportedBuild: return "unsupported game build";
+    case Availability::ExecutableRejected: return "executable verification failed";
+    case Availability::TreeNotReady: return "parameter tree not ready";
+    case Availability::Partial: return "partly available";
+    case Availability::Ready: return "available";
+    case Availability::Stopped: return "runtime stopped";
+    }
+    return "unknown";
+}
+
+constexpr Availability AvailabilityFor(uint32_t mask) {
+    if (mask == 0) return Availability::TreeNotReady;
+    return mask == (uint32_t{1} << kCheatCount) - 1u ? Availability::Ready : Availability::Partial;
+}
+
+inline constexpr char kRuntimeId[] = "AstroHybridCheatRuntime/4";
 inline constexpr char kMenuTitle[] = "CHEATS";
 inline constexpr char kMenuNote[] = "Not saved to the launcher";
 inline constexpr char kMenuHelp[] = "Changes apply only to this session. F10 closes.";

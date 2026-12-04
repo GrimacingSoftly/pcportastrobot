@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
@@ -45,20 +46,36 @@ struct RealMemory {
     unsigned char* At(uintptr_t address) { return reinterpret_cast<unsigned char*>(address); }
 };
 
-// The synthetic executable: the verified image size, the code the runtime compares and the global
-// pointers, committed page by page inside a reserved range of the real image's size.
+// SizeOfImage of the relinked executable without and with Intel conversion (.amdstub).
+constexpr uint32_t kAmdImageSize = 0x1068b000u;
+constexpr uint32_t kIntelImageSize = 0x107b3000u;
+
+// The synthetic executable: x64 headers with the game's code and data sections, the code the runtime
+// compares and the global pointers, committed page by page inside a reserved range.
 struct FakeImage {
+    static constexpr uint32_t kReserved = 0x10223000u;
     uint8_t* base = nullptr;
 
-    FakeImage() {
-        base = static_cast<uint8_t*>(VirtualAlloc(nullptr, cheats::kImageSize, MEM_RESERVE, PAGE_NOACCESS));
+    explicit FakeImage(uint32_t size_of_image = kAmdImageSize) {
+        base = static_cast<uint8_t*>(VirtualAlloc(nullptr, kReserved, MEM_RESERVE, PAGE_NOACCESS));
         Commit(0, 0x1000);
         auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
         dos->e_magic = IMAGE_DOS_SIGNATURE;
         dos->e_lfanew = 0x80;
-        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + 0x80);
+        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + 0x80);
         nt->Signature = IMAGE_NT_SIGNATURE;
-        nt->OptionalHeader.SizeOfImage = cheats::kImageSize;
+        nt->FileHeader.Machine = IMAGE_FILE_MACHINE_AMD64;
+        nt->FileHeader.NumberOfSections = 2;
+        nt->FileHeader.SizeOfOptionalHeader = sizeof(IMAGE_OPTIONAL_HEADER64);
+        nt->OptionalHeader.Magic = IMAGE_NT_OPTIONAL_HDR64_MAGIC;
+        nt->OptionalHeader.SizeOfImage = size_of_image;
+        IMAGE_SECTION_HEADER* sections = IMAGE_FIRST_SECTION(nt);
+        sections[0].VirtualAddress = 0x00010000u;
+        sections[0].Misc.VirtualSize = 0x074be000u;
+        sections[0].Characteristics = IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ;
+        sections[1].VirtualAddress = 0x08e6c000u;
+        sections[1].Misc.VirtualSize = 0x06689000u;
+        sections[1].Characteristics = IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE;
         for (const cheats::ImageBytes& check : cheats::kImageChecks) {
             Commit(check.rva, 16 + check.bytes.size());
             std::memcpy(base + check.rva, check.bytes.data(), check.bytes.size());
@@ -74,6 +91,8 @@ struct FakeImage {
     }
 
     ~FakeImage() { VirtualFree(base, 0, MEM_RELEASE); }
+
+    uintptr_t Base() const { return reinterpret_cast<uintptr_t>(base); }
 
     void Commit(uint32_t rva, size_t length) {
         const uintptr_t start = (reinterpret_cast<uintptr_t>(base) + rva) & ~uintptr_t{0xfff};
@@ -106,6 +125,91 @@ void Write(uintptr_t address, T value) {
 float FloatOf(uintptr_t node) { return Read<float>(node + cheats::kParamValue); }
 uint8_t BoolOf(uintptr_t node) { return Read<uint8_t>(node + cheats::kParamBoolValue); }
 
+template <typename Done>
+bool PumpUntil(Done done, int max_ticks = 200) {
+    for (int i = 0; i < max_ticks && !done(); ++i) Pump(1);
+    return done();
+}
+
+std::string StatusText() {
+    char text[192] = {};
+    runtime::StatusLine(text, sizeof(text));
+    return text;
+}
+
+bool Is(cheats::Availability availability) {
+    return runtime::Status() == availability;
+}
+
+void PublishGameplayRoots(FakeImage& image, const fake_game::TreeAddresses& tree) {
+    image.SetGlobal(cheats::kHeroRva, tree.hero);
+    image.SetGlobal(cheats::kHoverRva, tree.hover);
+}
+
+// Every case where the runtime must refuse or wait, before the supported image is offered. The images
+// stay reserved together: the runtime keeps one verdict per image base.
+void TestUnavailability(const fake_game::TreeAddresses& tree) {
+    FakeImage other;
+    FakeImage misplaced;
+    FakeImage late;
+    FakeImage intel(kIntelImageSize);
+    Check(Is(cheats::Availability::NotStarted) && StatusText().starts_with("Runtime initialization failed"),
+          "before the first game tick the menu names the runtime as not started");
+
+    {
+        PublishGameplayRoots(other, tree);
+        const cheats::ImageBytes& getter = cheats::kImageChecks[8];
+        other.base[getter.rva + 2] ^= 0xffu;
+        runtime::UseImageForTesting(other.Base());
+        Check(PumpUntil([] { return Is(cheats::Availability::ExecutableRejected); }), "a foreign executable is rejected");
+        Check(runtime::SupportedMask() == 0, "a rejected executable offers no cheat");
+        Check(StatusText().find("signature mismatch (Param getter)") != std::string::npos,
+              "the menu names the signature that failed");
+        Pump(5);
+        Check(Near(FloatOf(tree.speed_base), 8.0f) && Near(FloatOf(tree.jump_min), 1.5f) &&
+                  Near(FloatOf(tree.duration), 1.5f) && BoolOf(tree.invincible) == 0,
+              "nothing is written through a rejected executable even though its globals look valid");
+        runtime::UseImageForTesting(0);
+    }
+
+    {
+        PublishGameplayRoots(misplaced, tree);
+        IMAGE_SECTION_HEADER* sections = IMAGE_FIRST_SECTION(reinterpret_cast<IMAGE_NT_HEADERS64*>(misplaced.base + 0x80));
+        sections[1].Characteristics |= IMAGE_SCN_MEM_EXECUTE;
+        runtime::UseImageForTesting(misplaced.Base());
+        Check(PumpUntil([] { return StatusText().find("global outside a writable data section") != std::string::npos; }),
+              "globals in an executable section are rejected before any is read");
+        Check(runtime::SupportedMask() == 0 && BoolOf(tree.invincible) == 0, "a misplaced layout offers and writes nothing");
+        runtime::UseImageForTesting(0);
+    }
+
+    {
+        const cheats::ImageBytes& hash = cheats::kImageChecks[9];
+        const uintptr_t page = (late.Base() + hash.rva) & ~uintptr_t{0xfff};
+        VirtualFree(reinterpret_cast<void*>(page), 0x1000, MEM_DECOMMIT);
+        runtime::UseImageForTesting(late.Base());
+        Check(PumpUntil([] { return StatusText().find("signature unreadable") != std::string::npos; }),
+              "a signature page that is not mapped yet is reported");
+        late.Commit(hash.rva, hash.bytes.size());
+        std::memcpy(late.base + hash.rva, hash.bytes.data(), hash.bytes.size());
+        Check(PumpUntil([] { return Is(cheats::Availability::TreeNotReady); }),
+              "an unreadable page is retried instead of rejecting the image for the session");
+        runtime::UseImageForTesting(0);
+    }
+
+    {
+        _putenv_s("ASTROHYBRID_GAME_VERSION", "01.007.000");
+        runtime::UseImageForTesting(intel.Base());
+        Check(PumpUntil([] { return Is(cheats::Availability::UnsupportedBuild); }), "another game version is unsupported");
+        Check(StatusText().find("PPSA21567 01.007.000") != std::string::npos, "the menu names the unsupported build");
+        _putenv_s("ASTROHYBRID_GAME_VERSION", "01.019.000");
+        Check(PumpUntil([] { return Is(cheats::Availability::TreeNotReady); }),
+              "the Intel-converted layout is verified like the AMD one");
+        Check(StatusText().starts_with("Parameter tree not ready"), "the menu says the tree is not ready yet");
+        runtime::UseImageForTesting(0);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -128,17 +232,19 @@ int main() {
     std::memcpy(manager + 0x128, &counter_address, sizeof(counter_address));
     image.SetGlobal(cheats::kGameManagerRva, reinterpret_cast<uintptr_t>(manager));
 
-    runtime::UseImageForTesting(reinterpret_cast<uintptr_t>(image.base));
     runtime::Initialize();
+    TestUnavailability(tree);
+    runtime::UseImageForTesting(image.Base());
 
     // Title screen: the game has built no gameplay block yet; only the coin counter exists.
-    Pump(3);
+    PumpUntil([] { return runtime::SupportedMask() != 0; });
     Check(runtime::SupportedMask() == cheats::Bit(Cheat::CoinMultiplier), "before a level only the coin multiplier is available");
     Check(!runtime::Usable(Cheat::JumpHeight) && !runtime::Usable(Cheat::MovementSpeed) &&
               !runtime::Usable(Cheat::InfiniteGlide) && !runtime::Usable(Cheat::InfiniteHealth),
           "the gameplay cheats wait for their blocks");
     Check(runtime::MenuValue(Cheat::JumpHeight) == 0, "an unavailable cheat reads Off even though the launcher chose 2x");
     Check(runtime::CoinCounterFound(), "the coin counter is found");
+    Check(Is(cheats::Availability::Partial), "the title screen is partly available");
 
     // The level loads: Hero and Hover are published first; Move/Speed/Jump also resolve via Hero.
     image.SetGlobal(cheats::kHeroRva, tree.hero);
@@ -160,6 +266,7 @@ int main() {
     image.SetGlobal(cheats::kHeroJumpRva, tree.jump);
     Pump(4);
     Check(runtime::SupportedMask() == (uint32_t{1} << cheats::kCheatCount) - 1u, "all five cheats are available once the blocks exist");
+    Check(Is(cheats::Availability::Ready) && StatusText().empty(), "a ready runtime shows no status line");
 
     // The launcher's values apply at once: 2x speed, 2x jump height, glide, invincibility.
     Check(Near(FloatOf(tree.speed_base), 16.0f), "Movement Speed 2x doubles BaseSpeed");
@@ -312,6 +419,7 @@ int main() {
     Check(Near(FloatOf(tree.duration), 1.5f) && BoolOf(tree.invincible) == 0, "shutdown restored the values");
     Pump(2);
     Check(runtime::SupportedMask() == 0, "a stopped runtime stays Off");
+    Check(Is(cheats::Availability::Stopped), "a stopped runtime says so");
 
     runtime::UseImageForTesting(0);
     if (g_failures != 0) {

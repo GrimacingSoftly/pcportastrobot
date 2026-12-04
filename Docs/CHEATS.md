@@ -94,6 +94,19 @@ The runtime reads the PE globals and parameter hashes of PPSA21567 01.019.000. T
 addresses are not assumed to be shared with another region or version. A failed hash or
 signature check leaves the cheat Off instead of writing to an unknown address.
 
+Setup on an Intel CPU converts the game's AMD-only instructions and the relinker appends an
+`.amdstub` section; setup on an AMD CPU keeps the original code. Both executables keep the
+game's code and globals at the same RVAs, so the runtime does not compare `SizeOfImage`
+(0x107b3000 with `.amdstub`, 0x1068b000 without). It checks that each signature lies in an
+executable section and each global in a writable, non-executable one, then compares the
+32 signatures. Every variant (RT, NonRT, SoftAssert, 21:9, 32:9) patches other bytes only.
+
+The game log (`hybrid-run.err.log`) records the runtime and game version, the executable and
+its verification result, the first game tick and every change of availability, for example
+`Cheats: executable verification failed: signature mismatch (Param getter), mask 0x00` or
+`Cheats: parameter tree not ready: Hero not built, ..., mask 0x10`. The F10 menu shows the
+same reason under the list while a cheat is unavailable.
+
 Linux launcher parity is implemented, but the native parameter addresses have only been
 verified in the Windows relinked executable. The Linux runtime reports the cheats as
 unavailable until its ELF layout is verified.
@@ -111,7 +124,7 @@ unavailable until its ELF layout is verified.
   value at `+0x26`. The walker follows child lists only through groups and checks each
   child's parent pointer; a float leaf is never read as a group.
 - The F10 menu and runtime live in the Kyty hybrid patch
-  `Source/kyty-hybrid/0098-feat-hybrid-gameplay-cheats-and-f10-menu.patch`. The runtime
+  `Source/kyty-hybrid/0101-feat-hybrid-gameplay-cheats-and-f10-menu.patch`. The runtime
   only reads and writes verified parameter values and the coin counter; it never patches
   executable code and installs no executable hooks.
 - Menu changes only update the session. The game's `sceAgcDriverSubmitDcb`/`SubmitAcb`
@@ -156,15 +169,16 @@ validation, aligned atomic reads/writes, jump/coin arithmetic and the large-tran
 guard, launcher/native parity, the real runtime against a synthetic game image (resolution
 before and after a level loads, application, restore, an override node, coin pickups,
 unloading, shutdown), the menu's navigation, close gate, held-input tracking and layout, and
-the image checks against `AstroBot.exe` and `AstroBot-NonRT-SoftAssert.exe`, including the
+the section layout of both setups, the availability reasons, and the image checks against every
+installed `AstroBot*.exe`, including the
 constructors' member offsets and node kinds and the getters' bytes. With a managed Kyty checkout present it also proves the managed tree
 equals the series, verifies the linked DLL and exercises the install in a sandbox. It does
 not start the game or the launcher.
 
 ## Build
 
-The menu and runtime ship in the last patch of `Source/kyty-hybrid`
-(`0098-feat-hybrid-gameplay-cheats-and-f10-menu.patch`), so every build that applies the
+The menu and runtime ship in `Source/kyty-hybrid`
+(`0101-feat-hybrid-gameplay-cheats-and-f10-menu.patch`), so every build that applies the
 series (see `Source/README.md` and `Tools/linux/prepare-kyty.sh`) includes them. The patch
 adds `src/hybrid/cheats/` to the renderer and binds the `sceAgcDriverSubmitDcb`/`SubmitAcb`
 wrappers; no other build step is needed. The renderer links `kyty_gpu.dll` only when the
