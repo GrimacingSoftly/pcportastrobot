@@ -15,7 +15,7 @@ on:
       version:
         description: "Package version string (e.g. 1.2.25)"
         required: false
-        default: "1.2.34"
+        default: "1.2.35"
 
 permissions:
   contents: write
