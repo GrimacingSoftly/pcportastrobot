@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -188,6 +189,13 @@ public sealed class Backend
         Action<string>? onLine = null, CancellationToken cancellationToken = default) =>
         await RunAsync(arguments, null, onLine, cancellationToken);
 
+    internal static string[] DisplayArguments(AppSettings settings) =>
+    [
+        "--env", "KYTY_GPU_WIDTH", settings.Width.ToString(CultureInfo.InvariantCulture),
+        "--env", "KYTY_GPU_HEIGHT", settings.Height.ToString(CultureInfo.InvariantCulture),
+        "--env", "KYTY_GPU_FULLSCREEN", settings.Fullscreen ? "1" : "0",
+    ];
+
     public void StartGame(AppSettings settings)
     {
         if (GameRunning)
@@ -223,23 +231,12 @@ public sealed class Backend
         arguments.Add("--env");
         arguments.Add("APS5_HOST_IMPORT_MIB");
         arguments.Add("11264");
-        arguments.Add("--env");
-        arguments.Add("KYTY_GPU_WIDTH");
-        arguments.Add(settings.Width.ToString());
-        arguments.Add("--env");
-        arguments.Add("KYTY_GPU_HEIGHT");
-        arguments.Add(settings.Height.ToString());
+        arguments.AddRange(DisplayArguments(settings));
         if (settings.FpsLimit > 0)
         {
             arguments.Add("--env");
             arguments.Add("ASTROHYBRID_FPS_LIMIT");
             arguments.Add(settings.FpsLimit.ToString());
-        }
-        if (settings.Fullscreen)
-        {
-            arguments.Add("--env");
-            arguments.Add("KYTY_GPU_FULLSCREEN");
-            arguments.Add("1");
         }
         if (settings.VSync)
         {
