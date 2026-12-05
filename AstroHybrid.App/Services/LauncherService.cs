@@ -200,6 +200,9 @@ namespace AstroHybrid.App.Services
             psi.EnvironmentVariables["KYTY_PIPELINE_LIST_CROSS"] = "1";
             psi.EnvironmentVariables["KYTY_PIPELINE_LIST_PREPARE"] = "1";
             psi.EnvironmentVariables["ASTROHYBRID_CACHE_TITLE_ID"] = "PPSA21567";
+            // Disable OBS's implicit Vulkan capture layer during headless shader preparation so
+            // graphics-hook64.dll cannot abort the helper before pipelines finish (#456).
+            psi.EnvironmentVariables["DISABLE_VULKAN_OBS_CAPTURE"] = "1";
 
             using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
             var sawDone = false;
