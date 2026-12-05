@@ -744,7 +744,7 @@ namespace AstroHybrid.App.Services
                 env["ASTROHYBRID_DS_SPEAKER"] = "0";
                 env["ASTROHYBRID_DS_WIRELESS_SPEAKER"] = "0";
             }
-            if (!settings.TriggerState) env["APS5_PAD_TRIGGER_STATE"] = "0";
+            env["APS5_PAD_TRIGGER_STATE"] = settings.TriggerState ? "1" : "0";
             if (settings.SkipIntro) env["ASTROHYBRID_SKIP_INTRO"] = "1";
             foreach (var pair in Trophies.TrophyNotificationOptions.Environment(settings.TrophyNotifications, settings.TrophyNotificationPosition,
                          settings.TrophyNotificationDuration, settings.TrophyNotificationSize, settings.TrophyNotificationSound, settings.TrophyNotificationVolume))

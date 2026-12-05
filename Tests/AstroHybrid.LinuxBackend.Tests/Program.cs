@@ -58,6 +58,7 @@ if sys.argv[1] == "run":
     assert sys.argv[sys.argv.index("KYTY_GPU_WIDTH")+1] == "1920"
     assert sys.argv[sys.argv.index("KYTY_GPU_WINDOW_WIDTH")+1] == "1280"
     assert sys.argv[sys.argv.index("KYTY_GPU_WINDOW_HEIGHT")+1] == "720"
+    assert sys.argv[sys.argv.index("APS5_PAD_TRIGGER_STATE")+1] == "1"
     print("final stdout", flush=True)
     print("final stderr", file=sys.stderr, flush=True)
     sys.exit(17)

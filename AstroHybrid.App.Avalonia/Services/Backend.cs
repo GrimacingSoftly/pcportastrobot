@@ -479,12 +479,9 @@ public sealed class Backend
         arguments.Add("--env");
         arguments.Add("ASTROHYBRID_DS_WIRELESS_HAPTICS");
         arguments.Add(settings.DsWirelessHaptics ? "1" : "0");
-        if (!settings.TriggerState)
-        {
-            arguments.Add("--env");
-            arguments.Add("APS5_PAD_TRIGGER_STATE");
-            arguments.Add("0");
-        }
+        arguments.Add("--env");
+        arguments.Add("APS5_PAD_TRIGGER_STATE");
+        arguments.Add(settings.TriggerState ? "1" : "0");
         if (settings.Language >= 0)
         {
             arguments.Add("--env");

@@ -262,6 +262,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.hybrid:
         env.setdefault("APS5_GPU_ENGINE", "kyty")
         env.setdefault("APS5_HOST_IMPORT_MIB", "11264")
+        env.setdefault("APS5_PAD_TRIGGER_STATE", "1")
         env.setdefault("KYTY_GPU_HOST_MODULE", "libs/libAstroHybridHost.prx")
         env.setdefault("KYTY_GPU_WIDTH", "1920")
         env.setdefault("KYTY_GPU_HEIGHT", "1080")
