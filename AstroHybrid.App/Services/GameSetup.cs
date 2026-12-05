@@ -637,16 +637,31 @@ namespace AstroHybrid.App.Services
             var info = new DirectoryInfo(path);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
             {
+                if ((info.Attributes & FileAttributes.ReadOnly) != 0)
+                {
+                    try { info.Attributes &= ~FileAttributes.ReadOnly; } catch { }
+                }
                 Directory.Delete(path, false);
                 return;
             }
             foreach (var dir in info.GetDirectories()) DeleteTree(dir.FullName);
             foreach (var file in info.GetFiles())
             {
-                file.Attributes = FileAttributes.Normal;
+                try { file.Attributes = FileAttributes.Normal; } catch { }
                 file.Delete();
             }
+            if ((info.Attributes & FileAttributes.ReadOnly) != 0)
+            {
+                try { info.Attributes = FileAttributes.Normal; } catch { }
+            }
             Directory.Delete(path, false);
+        }
+
+        internal static void DeleteFileSafe(string path)
+        {
+            if (!File.Exists(path)) return;
+            try { File.SetAttributes(path, FileAttributes.Normal); } catch { }
+            File.Delete(path);
         }
 
         // Keep ClothSimulation and ApCloth stepped at <= 1/60s when real-time game speed runs below 60 FPS (#30, #35).

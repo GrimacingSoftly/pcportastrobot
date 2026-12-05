@@ -367,19 +367,19 @@ namespace AstroHybrid.App.Services
             await Task.Run(() =>
             {
                 var installPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
+                EnsureGameNotRunning(installPath);
                 GameSetup.DeleteTree(Path.Combine(_rootDirectory, "Build", "ZarSource"));
                 if (!Directory.Exists(installPath)) return;
                 GameSetup.DeleteTree(Path.Combine(installPath, "app0"));
                 // Delete only the generated sibling entry, never a standalone source that is the same path.
                 var runtimeArchive = Path.Combine(installPath, "app0.zar");
-                if (!GameSource.SamePath(settings.GameDumpPath, runtimeArchive)) File.Delete(runtimeArchive);
-                File.Delete(Path.Combine(installPath, GameSetup.App0ImageFile));
+                if (!GameSource.SamePath(settings.GameDumpPath, runtimeArchive)) GameSetup.DeleteFileSafe(runtimeArchive);
+                GameSetup.DeleteFileSafe(Path.Combine(installPath, GameSetup.App0ImageFile));
                 foreach (var file in Directory.GetFiles(installPath, "AstroBot*.exe").Concat(Directory.GetFiles(installPath, "AstroBot*.json")))
                 {
-                    File.Delete(file);
+                    GameSetup.DeleteFileSafe(file);
                 }
-                var features = Path.Combine(installPath, GameFeatures.FileName);
-                if (File.Exists(features)) File.Delete(features);
+                GameSetup.DeleteFileSafe(Path.Combine(installPath, GameFeatures.FileName));
             });
 
             settings.FirstRunComplete = false;
@@ -392,6 +392,38 @@ namespace AstroHybrid.App.Services
                 settings.GameTitleId = null;
             }
             _settingsManager.Save(settings);
+        }
+
+        internal static void EnsureGameNotRunning(string installPath)
+        {
+            if (string.IsNullOrEmpty(installPath) || !Directory.Exists(installPath)) return;
+            var normalizedRoot = Path.GetFullPath(installPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            foreach (var proc in Process.GetProcesses())
+            {
+                try
+                {
+                    if (!proc.ProcessName.StartsWith("AstroBot", StringComparison.OrdinalIgnoreCase)) continue;
+                    string? exePath = null;
+                    try { exePath = proc.MainModule?.FileName; } catch { }
+                    if (exePath == null || Path.GetFullPath(exePath).StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException("Astro Bot is currently running. Close the game first, then try again.");
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Process exited or inaccessible; ignore.
+                }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
         }
 
         public void OpenInstallFolder()
