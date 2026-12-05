@@ -106,7 +106,7 @@ namespace AstroHybrid.App.ViewModels
                     _mainViewModel.Settings.Upscale = 0;
                 if (!hardware.SupportsXess && _mainViewModel.Settings.Upscale == 3)
                     _mainViewModel.Settings.Upscale = 0;
-                if (!hardware.SupportsFrameGeneration && _mainViewModel.Settings.FrameGenMode != 0)
+                if (!hardware.SupportsFrameGeneration && !_mainViewModel.Settings.AllowRtx30FgOverride && _mainViewModel.Settings.FrameGenMode != 0)
                     _mainViewModel.Settings.FrameGenMode = 0;
 
                 OnPropertyChanged();
@@ -568,7 +568,8 @@ namespace AstroHybrid.App.ViewModels
 
         public bool ShowDlssQuality => _mainViewModel.Settings.Upscale == 1 && HasDlss;
 
-        public bool ShowFrameGen => _mainViewModel.HardwareInfo?.SupportsFrameGeneration == true;
+        public bool ShowFrameGen => _mainViewModel.HardwareInfo?.SupportsFrameGeneration == true
+            || (_mainViewModel.Settings.AllowRtx30FgOverride && _mainViewModel.HardwareInfo?.SupportsDlss == true);
         public bool ShowFrameGenUnavailable => !ShowFrameGen;
         public string FrameGenUnavailableNote => "NVIDIA frame generation needs an RTX 40 or newer card, so it is not offered on this graphics card."
             + (IsFsrFrameGenInstalled ? " AMD FSR frame generation (below) works on this card." : "");
@@ -653,7 +654,7 @@ namespace AstroHybrid.App.ViewModels
         }
 
         // Computed properties for UI state
-        public bool IsFrameGenAvailable => _mainViewModel.HardwareInfo?.SupportsFrameGeneration == true && _mainViewModel.Settings.Upscale == 1;
+        public bool IsFrameGenAvailable => ShowFrameGen && _mainViewModel.Settings.Upscale == 1;
 
         public bool IsFrameGenTargetEnabled => _mainViewModel.Settings.FrameGenMode != 0;
 
