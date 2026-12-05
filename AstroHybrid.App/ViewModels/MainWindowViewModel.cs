@@ -966,9 +966,9 @@ namespace AstroHybrid.App.ViewModels
             return "";
         }
 
-        private static List<string> FindMissingRuntimeFiles(string? runHybridPath)
+        private static System.Collections.Generic.List<string> FindMissingRuntimeFiles(string? runHybridPath)
         {
-            var missing = new List<string>();
+            var missing = new System.Collections.Generic.List<string>();
             if (string.IsNullOrEmpty(runHybridPath) || !Directory.Exists(runHybridPath))
                 return missing;
 
