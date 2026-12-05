@@ -23,12 +23,20 @@ This is **not an emulator** — it is a native PC port:
 Other Astro Bot versions are accepted (only v01.019.000 has been fully tested).  
 Command line: `AstroHybrid.exe --setup "<dump folder, .zar, .pkg or image>"` runs setup headless; `--remove-game` removes what setup built.
 
-## What You Need for 60 FPS
+## System Requirements
+
+> **Performance note:** Astro Bot is **heavily CPU-bound** in dense levels because PS5 game logic and graphics command translation run on the CPU. Always let **Shader Preparation** complete on first launch, use **Performance (faster lighting)** on mid-range hardware, and lower output resolution (down to **720p** or **540p**) or enable **DLSS / FSR / XeSS** if GPU-limited.
+
+### Minimum (30 FPS, 720p–1080p, Faster Lighting)
+- **OS:** Windows 10 / 11 (64-bit) or Linux
+- **CPU:** 6-core / 12-thread modern processor with strong single-thread performance (e.g., Ryzen 5 5600 / Core i5-12400; older 6-core CPUs such as Core i5-11400F may dip below 30 FPS in heavy scenes unless using 720p/540p and Stability Mode)
+- **GPU:** Vulkan 1.3 capable GPU with 8 GB+ VRAM (e.g., RTX 3060 / RX 6600 XT / Intel Arc; use **Faster lighting** and FSR / DLSS / XeSS or 720p/540p on mid-range cards)
+- **RAM:** 16 GB (32 GB recommended for smoother shader caching)
 
 ### 60+ FPS with Frame Generation (Recommended)
 - **OS:** Windows 10 / 11 (64-bit) or Linux
-- **CPU:** 6-core / 12-thread modern processor (e.g., Ryzen 5 5600 / Core i5-12400 or better)
-- **GPU:** NVIDIA RTX 40/50-series (DLSS Frame Generation) or Vulkan 1.3 GPU (AMD FSR Frame Generation), 8 GB+ VRAM
+- **CPU:** 6-core / 12-thread modern processor capable of holding 30+ native FPS (e.g., Ryzen 5 5600 / Core i5-12400 or better)
+- **GPU:** NVIDIA RTX 40/50-series (DLSS Frame Generation) or Vulkan 1.3 GPU (AMD FSR Frame Generation, 8 GB+ VRAM)
 - **RAM:** 16–32 GB
 
 ### 60 FPS Native (without Frame Generation)
@@ -36,12 +44,6 @@ Command line: `AstroHybrid.exe --setup "<dump folder, .zar, .pkg or image>"` run
 - **CPU:** 8-core / 16-thread high single-thread processor (e.g., Ryzen 7 7700X / 7800X3D or Core i7-13700K+)
 - **GPU:** Vulkan 1.3 GPU, RTX 4060 Ti / 5060 or equivalent AMD GPU (with DLSS / FSR Quality or Balanced for 1440p)
 - **RAM:** 32 GB recommended
-
-### Minimum (30 FPS)
-- **OS:** Windows 10 / 11 (64-bit) or Linux
-- **CPU:** 6-core / 12-thread modern processor
-- **GPU:** Vulkan 1.3 capable GPU (8 GB VRAM recommended)
-- **RAM:** 16 GB
 
 **Controllers:** DualSense (HD haptics, controller speaker, light bar, adaptive triggers, motion sensors), DualShock 4, Xbox, Switch Pro and compatible pads, and generic pads (whichever pad you press becomes Player 1).
 
