@@ -933,15 +933,58 @@ namespace AstroHybrid.App.ViewModels
                 catch (UnauthorizedAccessException) { }
             }
 
-            if (exitCode == 321 && string.IsNullOrEmpty(logSnippet))
-                logSnippet = "Renderer initialization or runtime failure (code 321). Make sure your GPU supports Vulkan VK_EXT_mesh_shader and drivers are up to date.";
-            else if (exitCode == -1073741819 && string.IsNullOrEmpty(logSnippet))
-                logSnippet = "Access violation (0xC0000005). Try 'Repair Installation' on the Installation page.";
-            else if (exitCode == -1073740791 && string.IsNullOrEmpty(logSnippet))
-                logSnippet = "The game stopped itself after a fatal error (0xC0000409). The last lines of Logs\\hybrid-run.err.log say which one; please attach both logs when you report it.";
+            if (string.IsNullOrEmpty(logSnippet))
+                logSnippet = DescribeKnownExitCode(exitCode, Path.Combine(_rootDirectory, "Build", "RunHybrid"));
 
             if (string.IsNullOrEmpty(logSnippet)) return "";
             return $"Astro Bot exited with code {exitCode}.\n\n{logSnippet}\n\nLogs are in Logs\\hybrid-run.out.log and Logs\\hybrid-run.err.log (or use 'Export Support Logs' on the Installation page).";
+        }
+
+        internal static string DescribeKnownExitCode(int exitCode, string? runHybridPath = null)
+        {
+            if (exitCode == 321)
+                return "Renderer initialization or runtime failure (code 321). Make sure your GPU supports Vulkan VK_EXT_mesh_shader and drivers are up to date.";
+            if (exitCode == -1073741819)
+                return "Access violation (0xC0000005). Try 'Repair Installation' or 'Rebuild Installation' on the Installation page.";
+            if (exitCode == -1073740791)
+                return "The game stopped itself after a fatal error (0xC0000409). The last lines of Logs\\hybrid-run.err.log say which one; please attach both logs when you report it.";
+            if (exitCode == -1073741515)
+            {
+                var missing = FindMissingRuntimeFiles(runHybridPath);
+                if (missing.Count > 0)
+                {
+                    return $"A required runtime file is missing (0xC0000135): {string.Join(", ", missing)}. " +
+                           "Extract the complete AstroHybrid release zip (and check that antivirus did not quarantine any DLL), then try again.";
+                }
+                return "A required DLL was not found at startup (0xC0000135). Install or repair the Microsoft Visual C++ 2015-2022 Redistributable (x64), ensure your Vulkan GPU driver is up to date, and verify antivirus did not quarantine any files in Build\\RunHybrid.";
+            }
+            if (exitCode == -1073741511)
+            {
+                return "A DLL entry point was not found at startup (0xC0000139). This usually happens when files from different AstroHybrid releases are mixed together or an outdated Visual C++ / system DLL is loaded. " +
+                       "Extract the latest AstroHybrid release into a clean folder (keep Build\\RunHybrid\\_sd_mem for your saves), install the latest Microsoft Visual C++ 2015-2022 Redistributable (x64), and run 'Rebuild Installation'.";
+            }
+            return "";
+        }
+
+        private static List<string> FindMissingRuntimeFiles(string? runHybridPath)
+        {
+            var missing = new List<string>();
+            if (string.IsNullOrEmpty(runHybridPath) || !Directory.Exists(runHybridPath))
+                return missing;
+
+            string[] required =
+            {
+                "kyty_gpu.dll",
+                "astrohybrid_host.dll",
+                Path.Combine("libs", "libkernel.prx"),
+                Path.Combine("libs", "libc.prx")
+            };
+            foreach (var rel in required)
+            {
+                if (!File.Exists(Path.Combine(runHybridPath, rel)))
+                    missing.Add(rel);
+            }
+            return missing;
         }
 
         // Preserve startup failures and final crash messages without loading multi-GB
