@@ -257,9 +257,79 @@
         { "label": "Arabic", "set": { "language": "21" } }
       ],
       "defaults": { "language": "-1" }
+    },
+    {
+      "id": "cheat-invincibility",
+      "label": "Invincibility",
+      "help": "Become invulnerable to normal enemy damage. Also configurable in game with F10.",
+      "group": "Cheats",
+      "choices": [
+        { "label": "Off", "set": { "cheatInfiniteHealth": "0" } },
+        { "label": "On", "set": { "cheatInfiniteHealth": "1" } }
+      ],
+      "defaults": { "cheatInfiniteHealth": "0" }
+    },
+    {
+      "id": "cheat-infinite-glide",
+      "label": "Infinite Glide",
+      "help": "Keep hovering or gliding while the button is held. Also configurable in game with F10.",
+      "group": "Cheats",
+      "choices": [
+        { "label": "Off", "set": { "cheatInfiniteGlide": "0" } },
+        { "label": "On", "set": { "cheatInfiniteGlide": "1" } }
+      ],
+      "defaults": { "cheatInfiniteGlide": "0" }
+    },
+    {
+      "id": "cheat-jump-height",
+      "label": "Jump Height",
+      "help": "Jump higher while keeping gravity unchanged. Also configurable in game with F10.",
+      "group": "Cheats",
+      "choices": [
+        { "label": "Off", "set": { "cheatJumpHeight": "0" } },
+        { "label": "1.5x", "set": { "cheatJumpHeight": "15" } },
+        { "label": "2x", "set": { "cheatJumpHeight": "20" } },
+        { "label": "3x", "set": { "cheatJumpHeight": "30" } },
+        { "label": "4x", "set": { "cheatJumpHeight": "40" } },
+        { "label": "6x", "set": { "cheatJumpHeight": "60" } },
+        { "label": "10x", "set": { "cheatJumpHeight": "100" } }
+      ],
+      "defaults": { "cheatJumpHeight": "0" }
+    },
+    {
+      "id": "cheat-movement-speed",
+      "label": "Movement Speed",
+      "help": "Move faster on the ground and in the air. Also configurable in game with F10.",
+      "group": "Cheats",
+      "choices": [
+        { "label": "Off", "set": { "cheatMovementSpeed": "0" } },
+        { "label": "1.5x", "set": { "cheatMovementSpeed": "15" } },
+        { "label": "2x", "set": { "cheatMovementSpeed": "20" } },
+        { "label": "3x", "set": { "cheatMovementSpeed": "30" } },
+        { "label": "4x", "set": { "cheatMovementSpeed": "40" } }
+      ],
+      "defaults": { "cheatMovementSpeed": "0" }
+    },
+    {
+      "id": "cheat-coin-multiplier",
+      "label": "Coin Multiplier",
+      "help": "Multiply coins gained from legitimate pickups. Also configurable in game with F10.",
+      "group": "Cheats",
+      "choices": [
+        { "label": "Off", "set": { "cheatCoinMultiplier": "0" } },
+        { "label": "2x", "set": { "cheatCoinMultiplier": "2" } },
+        { "label": "5x", "set": { "cheatCoinMultiplier": "5" } },
+        { "label": "10x", "set": { "cheatCoinMultiplier": "10" } },
+        { "label": "50x", "set": { "cheatCoinMultiplier": "50" } },
+        { "label": "100x", "set": { "cheatCoinMultiplier": "100" } }
+      ],
+      "defaults": { "cheatCoinMultiplier": "0" }
     }
   ],
-  "groups": [{ "id": "Advanced", "advanced": true }],
+  "groups": [
+    { "id": "Advanced", "advanced": true },
+    { "id": "Cheats", "advanced": true }
+  ],
   "saves": [
     "{install}/Build/RunHybrid/_sd",
     "{install}/Build/RunHybrid/_sd_mem",
