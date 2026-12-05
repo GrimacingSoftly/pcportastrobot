@@ -41,6 +41,7 @@ foreach ($node in $redirects) {
 # Reject stale dependency DLLs before they reach a release. Package upgrades can otherwise leave the old copies in bin\Release.
 & (Join-Path $root 'Tests\test_managed_dependencies.ps1') -AppDir $stage
 Copy-Item (Join-Path $root 'Run-AstroHybrid.bat') $stage
+if (Test-Path (Join-Path $root 'Play-AstroBot.bat')) { Copy-Item (Join-Path $root 'Play-AstroBot.bat') $stage }
 # RecompLauncher reads it from the top of the zip, next to AstroHybrid.exe.
 Copy-Item (Join-Path $root 'recomplauncher.json') $stage
 $noticePath = Join-Path $root 'NOTICE'

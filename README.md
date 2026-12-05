@@ -21,7 +21,7 @@ This is **not an emulator** — it is a native PC port:
 4. Click **Play**.
 
 Other Astro Bot versions are accepted (only v01.019.000 has been fully tested).  
-Command line: `AstroHybrid.exe --setup "<dump folder, .zar, .pkg or image>"` runs setup headless; `--remove-game` removes what setup built.
+Command line: `AstroHybrid.exe --setup "<dump folder, .zar, .pkg or image>"` runs setup headless; `AstroHybrid.exe --play` (or double-clicking `Play-AstroBot.bat`) launches the game directly with your saved settings without opening the launcher window; `--remove-game` removes what setup built.
 
 ## System Requirements
 
