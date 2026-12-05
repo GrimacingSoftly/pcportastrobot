@@ -50,8 +50,9 @@ Write-Host '==> Native cheat tests'
 if ($LASTEXITCODE -ne 0) { throw 'native cheat test compilation failed' }
 
 $nativeArgs = @()
-foreach ($image in @($GameExe, (Join-Path (Split-Path -Parent $GameExe) 'AstroBot-NonRT-SoftAssert.exe'))) {
-    if (Test-Path -LiteralPath $image) { $nativeArgs += $image }
+if (Test-Path -LiteralPath $GameExe) {
+    $nativeArgs = @(Get-ChildItem -LiteralPath (Split-Path -Parent $GameExe) -Filter 'AstroBot*.exe' -File |
+        Sort-Object Name | ForEach-Object { $_.FullName })
 }
 $nativeOutput = & $TestExe @nativeArgs 2>&1
 $nativeOutput | Where-Object { $_ -notmatch '^PARITY\|' } | ForEach-Object { Write-Host $_ }
@@ -59,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { throw 'native cheat tests failed' }
 
 Write-Host '==> No temporary diagnostics'
 $diagnosticFiles = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'Source\hybrid\cheats') -File) +
-    @(Get-Item -LiteralPath (Join-Path $RepoRoot 'Source\kyty-hybrid\0098-feat-hybrid-gameplay-cheats-and-f10-menu.patch'),
+    @(Get-Item -LiteralPath (Join-Path $RepoRoot 'Source\kyty-hybrid\0101-feat-hybrid-gameplay-cheats-and-f10-menu.patch'),
         (Join-Path $RepoRoot 'AstroHybrid.App\Services\LauncherService.cs'),
         (Join-Path $RepoRoot 'Docs\CHEATS.md'))
 foreach ($file in $diagnosticFiles) {
@@ -296,8 +297,9 @@ else {
 
 Write-Host '==> Static build evidence'
 if (Test-Path -LiteralPath $GameExe) {
-    if (-not ($nativeOutput -match '^STATIC ')) { throw 'the native test did not validate the game image' }
-    Write-Host '  [ok] PPSA21567 01.019.000 constructor signatures, globals and StoreCoins bytes match'
+    $validated = @($nativeOutput -match '^STATIC ').Count
+    if ($validated -ne $nativeArgs.Count) { throw "the native test validated $validated of $($nativeArgs.Count) game images" }
+    Write-Host "  [ok] PPSA21567 01.019.000 layout, signatures, globals and StoreCoins bytes match in $validated executable(s)"
 } else {
     Write-Warning "game image not found: $GameExe (static checks skipped)"
 }

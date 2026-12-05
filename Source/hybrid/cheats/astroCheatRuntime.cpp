@@ -33,6 +33,14 @@ using ParamHeader = cheats::ParamHeader;
 using ParamKind = cheats::ParamKind;
 
 #if defined(_WIN32)
+constexpr char kPlatform[] = "windows";
+#elif defined(__linux__)
+constexpr char kPlatform[] = "linux";
+#else
+constexpr char kPlatform[] = "other";
+#endif
+
+#if defined(_WIN32)
 
 bool MemoryReadable(void*, uintptr_t address, size_t size) {
     SIZE_T left = size;
@@ -94,14 +102,48 @@ uintptr_t ModuleBase() {
     return forced != 0 ? forced : reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
 }
 
-uint32_t ModuleImageSize(uintptr_t base) {
-    if (base == 0 || !MemoryReadable(nullptr, base, sizeof(IMAGE_DOS_HEADER))) return 0;
+constexpr size_t kMaxImageSections = 96;
+
+struct ImageLayout {
+    uint32_t size_of_image = 0;
+    size_t count = 0;
+    std::array<cheats::ImageSection, kMaxImageSections> sections{};
+};
+
+// nullptr when read; "unreadable" is retried, any other answer is final for this image.
+const char* ReadImageLayout(uintptr_t base, ImageLayout* layout) {
+    if (!MemoryReadable(nullptr, base, sizeof(IMAGE_DOS_HEADER))) return "unreadable";
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) return 0;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) return "not a PE image";
     const uintptr_t nt_address = base + static_cast<uintptr_t>(dos->e_lfanew);
-    if (!MemoryReadable(nullptr, nt_address, sizeof(IMAGE_NT_HEADERS))) return 0;
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(nt_address);
-    return nt->Signature == IMAGE_NT_SIGNATURE ? nt->OptionalHeader.SizeOfImage : 0;
+    if (!MemoryReadable(nullptr, nt_address, sizeof(IMAGE_NT_HEADERS64))) return "unreadable";
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(nt_address);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+        nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+        return "not an x64 PE image";
+    }
+    const size_t count = nt->FileHeader.NumberOfSections;
+    if (count == 0 || count > kMaxImageSections) return "unexpected section count";
+    const uintptr_t first = nt_address + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt->FileHeader.SizeOfOptionalHeader;
+    if (!MemoryReadable(nullptr, first, count * sizeof(IMAGE_SECTION_HEADER))) return "unreadable";
+    const auto* headers = reinterpret_cast<const IMAGE_SECTION_HEADER*>(first);
+    layout->size_of_image = nt->OptionalHeader.SizeOfImage;
+    layout->count = count;
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t size = headers[i].Misc.VirtualSize != 0 ? headers[i].Misc.VirtualSize : headers[i].SizeOfRawData;
+        layout->sections[i] = {headers[i].VirtualAddress, size, headers[i].Characteristics};
+    }
+    return nullptr;
+}
+
+void ExecutableName(char* out, size_t size) {
+    char path[MAX_PATH] = {};
+    const DWORD length = GetModuleFileNameA(nullptr, path, MAX_PATH);
+    const char* name = path;
+    for (DWORD i = 0; i < length; ++i) {
+        if (path[i] == '\\' || path[i] == '/') name = path + i + 1;
+    }
+    std::snprintf(out, size, "%s", length == 0 ? "unknown" : name);
 }
 
 uint32_t CurrentThreadId() {
@@ -193,19 +235,34 @@ bool MemoryWrite(void*, uintptr_t address, const void* source, size_t size) {
     return true;
 }
 
+#endif
+
+#if !defined(_WIN32)
+
+struct ImageLayout {
+    uint32_t size_of_image = 0;
+    size_t count = 0;
+    std::array<cheats::ImageSection, 1> sections{};
+};
+
+// The ELF addresses of the parameter globals are not verified, so no base is ever offered.
 uintptr_t ModuleBase() { return 0; }
-uint32_t ModuleImageSize(uintptr_t) { return 0; }
+const char* ReadImageLayout(uintptr_t, ImageLayout*) { return "unsupported platform"; }
+void ExecutableName(char* out, size_t size) { std::snprintf(out, size, "%s", "unknown"); }
+
+#endif
+
+#if defined(__linux__)
+
 uint32_t CurrentThreadId() { return static_cast<uint32_t>(gettid()); }
 bool ThreadAlive(uint32_t) { return true; }
 
-#else
+#elif !defined(_WIN32)
 
 bool MemoryReadable(void*, uintptr_t, size_t) { return false; }
 bool MemoryWritable(void*, uintptr_t, size_t) { return false; }
 bool MemoryRead(void*, uintptr_t, void*, size_t) { return false; }
 bool MemoryWrite(void*, uintptr_t, const void*, size_t) { return false; }
-uintptr_t ModuleBase() { return 0; }
-uint32_t ModuleImageSize(uintptr_t) { return 0; }
 uint32_t CurrentThreadId() { return 1; }
 bool ThreadAlive(uint32_t) { return true; }
 
@@ -374,7 +431,11 @@ struct RuntimeData {
     uint64_t tick = 0;
     uintptr_t image_base = 0;
     ImageState image = ImageState::Unknown;
+    const char* image_problem = nullptr;
     uintptr_t manager_root = 0;
+    std::atomic<uint8_t> availability{static_cast<uint8_t>(cheats::Availability::NotStarted)};
+    char detail[160] = {};
+    uint32_t logged_mask = 0;
 
     RootState hero{"Hero", cheats::kHeroHash};
     RootState move{"Move", cheats::kMoveHash};
@@ -424,15 +485,15 @@ void ProbeRoot(RootState& root, uintptr_t address, bool check_hash) {
     root.found_hash = 0;
     root.kind = 0;
     if (address == 0) {
-        root.problem = "global is null: the game has not built this block yet";
+        root.problem = "not built";
     } else {
         cheats::ParamHeader header;
         if (!cheats::ReadParamHeader(g_memory, address, &header)) {
-            root.problem = "header unreadable or misaligned";
+            root.problem = "unreadable";
         } else {
             root.found_hash = header.hash;
             root.kind = header.kind;
-            if (!cheats::IsGroup(header)) root.problem = "not a group node";
+            if (!cheats::IsGroup(header)) root.problem = "not a group";
             else if (check_hash && header.hash != root.hash) root.problem = "hash mismatch";
             else root.problem = nullptr;
         }
@@ -474,28 +535,71 @@ const char* Env(Cheat cheat) {
     return std::getenv(Info(cheat).environment);
 }
 
+struct ImageVerdict {
+    ImageState state;  // Unknown: memory could not be read yet, try again later
+    const char* reason;
+    const char* item;
+};
+
 // The exact code that publishes the globals must be present; anything else is another build.
+ImageVerdict VerifyImage(uintptr_t base, ImageLayout& layout) {
+    if (const char* problem = ReadImageLayout(base, &layout)) {
+        const bool retry = std::string_view(problem) == "unreadable";
+        return {retry ? ImageState::Unknown : ImageState::Rejected, "PE headers", problem};
+    }
+    const cheats::ImageProblem placement = cheats::ImageLayoutProblem(
+        std::span<const cheats::ImageSection>(layout.sections.data(), layout.count), layout.size_of_image);
+    if (placement.reason != nullptr) return {ImageState::Rejected, placement.reason, placement.item};
+    for (const cheats::ImageBytes& check : cheats::kImageChecks) {
+        const size_t length = cheats::CheckLength(check);
+        std::array<uint8_t, 96> code{};
+        if (length > code.size()) return {ImageState::Rejected, "signature too long", check.name};
+        if (!MemoryRead(nullptr, base + check.rva, code.data(), length)) return {ImageState::Unknown, "signature unreadable", check.name};
+        if (!cheats::ImageBytesMatch(check, code.data(), length)) return {ImageState::Rejected, "signature mismatch", check.name};
+    }
+    return {ImageState::Verified, nullptr, ""};
+}
+
+void SetAvailability(cheats::Availability availability, const char* detail) {
+    RuntimeData& data = Data();
+    const uint32_t mask = data.supported.load(std::memory_order_relaxed);
+    const auto previous = static_cast<cheats::Availability>(data.availability.load(std::memory_order_relaxed));
+    const bool same_detail = std::string_view(data.detail) == detail;
+    if (previous == availability && same_detail && mask == data.logged_mask) return;
+    data.availability.store(static_cast<uint8_t>(availability), std::memory_order_relaxed);
+    std::snprintf(data.detail, sizeof(data.detail), "%s", detail);
+    data.logged_mask = mask;
+    std::fprintf(stderr, "Cheats: %s%s%s, mask 0x%02x\n", cheats::AvailabilityName(availability),
+                 detail[0] != '\0' ? ": " : "", detail, mask);
+}
+
 bool ImageVerified(uintptr_t base) {
     RuntimeData& data = Data();
     if (base == data.image_base && data.image != ImageState::Unknown) {
         return data.image == ImageState::Verified;
     }
     data.image_base = base;
-    data.image = ImageState::Rejected;
-    const char* failed = nullptr;
-    const uint32_t size = ModuleImageSize(base);
-    if (size != cheats::kImageSize) failed = "image size";
-    for (const cheats::ImageBytes& check : cheats::kImageChecks) {
-        if (failed != nullptr) break;
-        const size_t length = std::max<size_t>(check.bytes.size(), check.global_rva != 0 ? 7 : 0);
-        std::array<uint8_t, 96> code{};
-        if (length > code.size() || !MemoryRead(nullptr, base + check.rva, code.data(), length) ||
-            !cheats::ImageBytesMatch(check, code.data(), length)) {
-            failed = check.name;
-        }
+    ImageLayout layout;
+    const ImageVerdict verdict = VerifyImage(base, layout);
+    data.image = verdict.state;
+    char name[64] = {};
+    ExecutableName(name, sizeof(name));
+    if (verdict.state == ImageState::Verified) {
+        std::fprintf(stderr, "Cheats: executable %s verified: SizeOfImage 0x%x, %zu sections, %zu signatures\n", name,
+                     layout.size_of_image, layout.count, std::size(cheats::kImageChecks));
+        data.image_problem = nullptr;
+        return true;
     }
-    if (failed == nullptr) data.image = ImageState::Verified;
-    return failed == nullptr;
+    char detail[sizeof(data.detail)] = {};
+    std::snprintf(detail, sizeof(detail), "%s (%s)", verdict.reason, verdict.item);
+    if (data.image_problem != verdict.item) {
+        std::fprintf(stderr, "Cheats: executable %s %s: %s, SizeOfImage 0x%x, %zu sections\n", name,
+                     verdict.state == ImageState::Unknown ? "not readable yet" : "rejected", detail,
+                     layout.size_of_image, layout.count);
+        data.image_problem = verdict.item;
+    }
+    SetAvailability(cheats::Availability::ExecutableRejected, detail);
+    return false;
 }
 
 bool CoinLoad(uintptr_t address, int32_t* value) {
@@ -562,11 +666,37 @@ void ClearRoots(RuntimeData& data) {
     data.supported.store(0, std::memory_order_relaxed);
 }
 
+// Names the roots that are not usable yet, e.g. "Hero not built, coin counter missing".
+void DescribeTree(const RuntimeData& data, char* out, size_t size) {
+    size_t used = 0;
+    out[0] = '\0';
+    for (const RootState* root : {&data.hero, &data.move, &data.speed, &data.jump, &data.hover}) {
+        if (root->Ok() || used >= size) continue;
+        used += static_cast<size_t>(std::snprintf(out + used, size - used, "%s%s %s", used != 0 ? ", " : "", root->name, root->problem));
+    }
+    if (!data.coin_found.load(std::memory_order_relaxed) && used < size) {
+        std::snprintf(out + used, size - used, "%scoin counter missing", used != 0 ? ", " : "");
+    }
+}
+
 void RefreshLocked() {
     RuntimeData& data = Data();
     const uintptr_t base = ModuleBase();
     // Only the Windows PE produced by the relinker is verified; the Linux ELF layout is not.
-    if (base == 0 || EnvBuildUnsupported() || !ImageVerified(base)) {
+    if (base == 0) {
+        ClearRoots(data);
+        SetAvailability(cheats::Availability::UnsupportedPlatform, "");
+        return;
+    }
+    if (EnvBuildUnsupported()) {
+        ClearRoots(data);
+        char build[64] = {};
+        std::snprintf(build, sizeof(build), "%s %s", std::getenv("ASTROHYBRID_GAME_TITLE_ID"),
+                      std::getenv("ASTROHYBRID_GAME_VERSION"));
+        SetAvailability(cheats::Availability::UnsupportedBuild, build);
+        return;
+    }
+    if (!ImageVerified(base)) {
         ClearRoots(data);
         return;
     }
@@ -601,6 +731,9 @@ void RefreshLocked() {
     RefreshCoinCounter(base, &mask);
 
     data.supported.store(mask, std::memory_order_relaxed);
+    char tree[sizeof(data.detail)] = {};
+    if (mask != (uint32_t{1} << kCheatCount) - 1u) DescribeTree(data, tree, sizeof(tree));
+    SetAvailability(cheats::AvailabilityFor(mask), tree);
 }
 
 // True while every block the slots were resolved from is the one the game still holds.
@@ -720,7 +853,10 @@ void InitializeLocked() {
         data.saved[i] = value == nullptr ? OffValue(cheat) : ValueFromSaved(cheat, value);
     }
     data.initialized = true;
-    std::fprintf(stderr, "Cheats: runtime %s\n", kRuntimeId);
+    const char* title = std::getenv("ASTROHYBRID_GAME_TITLE_ID");
+    const char* version = std::getenv("ASTROHYBRID_GAME_VERSION");
+    std::fprintf(stderr, "Cheats: runtime %s, game %s %s, platform %s\n", kRuntimeId, title != nullptr ? title : "unknown",
+                 version != nullptr ? version : "unknown", kPlatform);
 }
 
 // The thread that serializes every access. It only changes when the owner has exited, which proves
@@ -737,6 +873,7 @@ bool OwnsThread(RuntimeData& data, uint32_t current, std::chrono::steady_clock::
     if (ThreadAlive(owner) || !data.game_thread.compare_exchange_strong(owner, current, std::memory_order_acq_rel)) {
         return false;
     }
+    std::fprintf(stderr, "Cheats: game thread %u exited; thread %u ticks the runtime now\n", owner, current);
     return true;
 }
 
@@ -771,10 +908,11 @@ void GameThreadTick() {
     std::lock_guard lock(data.mutex);
     if (data.stopped) return;
     InitializeLocked();
-    ++data.tick;
+    if (++data.tick == 1) std::fprintf(stderr, "Cheats: first game tick on thread %u\n", data.game_thread.load(std::memory_order_relaxed));
     if (data.stopping.load(std::memory_order_relaxed)) {
         data.stopped = true;
         RestoreLocked();
+        SetAvailability(cheats::Availability::Stopped, "");
         return;
     }
     const bool refreshed = data.tick % kRefreshEveryTicks == 1 || !RootsCurrent();
@@ -832,6 +970,41 @@ uint32_t SupportedMask() {
 const char* ValueText(Cheat cheat) {
     if (!Usable(cheat)) return kUnavailable;
     return Label(cheat, MenuValue(cheat));
+}
+
+cheats::Availability Status() {
+    return static_cast<cheats::Availability>(Data().availability.load(std::memory_order_relaxed));
+}
+
+void StatusLine(char* out, size_t size) {
+    RuntimeData& data = Data();
+    std::lock_guard lock(data.mutex);
+    const cheats::Availability availability = Status();
+    const char* detail = data.detail;
+    switch (availability) {
+    case cheats::Availability::Ready:
+        if (size != 0) out[0] = '\0';
+        break;
+    case cheats::Availability::TreeNotReady:
+    case cheats::Availability::Partial:
+        std::snprintf(out, size, "Parameter tree not ready: the remaining cheats unlock in a level.");
+        break;
+    case cheats::Availability::UnsupportedBuild:
+        std::snprintf(out, size, "Unsupported game build (%s). Cheats stay Off.", detail);
+        break;
+    case cheats::Availability::ExecutableRejected:
+        std::snprintf(out, size, "Executable verification failed: %s. Cheats stay Off.", detail);
+        break;
+    case cheats::Availability::UnsupportedPlatform:
+        std::snprintf(out, size, "Unsupported platform: cheats are verified only for the Windows executable.");
+        break;
+    case cheats::Availability::NotStarted:
+        std::snprintf(out, size, "Runtime initialization failed: the game has not ticked the cheat runtime yet.");
+        break;
+    case cheats::Availability::Stopped:
+        std::snprintf(out, size, "Runtime stopped. Cheats stay Off.");
+        break;
+    }
 }
 
 bool CoinCounterFound() {

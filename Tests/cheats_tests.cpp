@@ -481,10 +481,71 @@ void TestImageBytes() {
     Check(!ImageBytesMatch(store, nullptr, 7), "null code rejected");
     for (const ImageBytes& check : kImageChecks) {
         Check(check.global_rva == 0 || check.bytes.size() == 3, "global checks are 7-byte RIP forms");
-        Check(check.global_rva == 0 || check.global_rva < kImageSize, "global inside the image");
-        Check(check.rva < kImageSize, "check inside the image");
         Check(check.bytes.size() <= 96, "check fits the runtime read buffer");
     }
+}
+
+// The two layouts setup produces for PPSA21567 01.019.000: the relinker's host sections follow the
+// game's, and .amdstub exists only after Intel conversion, so only SizeOfImage and the host RVAs move.
+std::vector<ImageSection> RelinkedSections(bool intel_conversion) {
+    std::vector<ImageSection> sections = {
+        {0x00010000u, 0x074be000u, 0x60000020u}, {0x074ce000u, 0x00002000u, 0x00000040u},
+        {0x074d0000u, 0x0141e000u, 0x40000040u}, {0x088ee000u, 0x00002000u, 0x00000040u},
+        {0x088f0000u, 0x0057a000u, 0xc0000040u}, {0x08e6a000u, 0x00002000u, 0x00000040u},
+        {0x08e6c000u, 0x06689000u, 0xc0000040u}, {0x0f4f5000u, 0x00001000u, 0xc0000040u},
+        {0x0f4f6000u, 0x00d2d000u, 0x00000040u}, {0x10223000u, 0x00000008u, 0x40000040u},
+        {0x10224000u, 0x00000004u, 0x40000040u}, {0x10225000u, 0x00000110u, 0xc0000040u},
+        {0x10226000u, 0x0002b0c0u, 0x60000020u}};
+    const uint32_t shift = intel_conversion ? 0x128000u : 0u;
+    if (intel_conversion) sections.push_back({0x10252000u, 0x00127270u, 0x60000020u});
+    sections.push_back({0x10252000u + shift, 0x00000475u, 0xc0000040u});
+    sections.push_back({0x10253000u + shift, 0x0025ecadu, 0xc0000040u});
+    sections.push_back({0x104b2000u + shift, 0x000bf665u, 0x60000020u});
+    sections.push_back({0x10572000u + shift, 0x00118cc4u, 0x42000040u});
+    return sections;
+}
+
+void TestImageLayout() {
+    const std::vector<ImageSection> amd = RelinkedSections(false);
+    const std::vector<ImageSection> intel = RelinkedSections(true);
+    Check(ImageLayoutProblem(amd, 0x1068b000u).reason == nullptr, "an AMD setup (no Intel conversion) is accepted");
+    Check(ImageLayoutProblem(intel, 0x107b3000u).reason == nullptr, "an Intel setup with .amdstub is accepted");
+    Check(ImageLayoutProblem({}, 0x1068b000u).reason != nullptr, "no section table is rejected");
+    Check(ImageLayoutProblem(amd, 0x0f000000u).reason != nullptr, "an image that ends before the globals is rejected");
+
+    std::vector<ImageSection> code_not_executable = amd;
+    code_not_executable[0].characteristics = 0x40000040u;
+    const ImageProblem code = ImageLayoutProblem(code_not_executable, 0x1068b000u);
+    Check(code.reason != nullptr && std::string_view(code.item) == kImageChecks[0].name,
+          "code in a non-executable section names the first check");
+
+    std::vector<ImageSection> globals_executable = amd;
+    globals_executable[6].characteristics = 0xe0000020u;
+    const ImageProblem data = ImageLayoutProblem(globals_executable, 0x1068b000u);
+    Check(data.reason != nullptr && std::string_view(data.reason) == "global outside a writable data section",
+          "globals in an executable section are rejected");
+
+    std::vector<ImageSection> globals_read_only = amd;
+    globals_read_only[6].characteristics = 0x40000040u;
+    Check(ImageLayoutProblem(globals_read_only, 0x1068b000u).reason != nullptr, "read-only globals are rejected");
+
+    std::vector<ImageSection> code_shrunk = amd;
+    code_shrunk[0].size = 0x00200000u;
+    Check(ImageLayoutProblem(code_shrunk, 0x1068b000u).reason != nullptr, "a check past its section is rejected");
+}
+
+void TestAvailabilityReasons() {
+    Check(AvailabilityFor(0) == Availability::TreeNotReady, "no resolved cheat is a tree not ready");
+    Check(AvailabilityFor(Bit(Cheat::CoinMultiplier)) == Availability::Partial, "the title screen is partial");
+    Check(AvailabilityFor((uint32_t{1} << kCheatCount) - 1u) == Availability::Ready, "all five is ready");
+    const std::string_view names[] = {
+        AvailabilityName(Availability::UnsupportedPlatform), AvailabilityName(Availability::UnsupportedBuild),
+        AvailabilityName(Availability::ExecutableRejected), AvailabilityName(Availability::TreeNotReady),
+        AvailabilityName(Availability::NotStarted)};
+    Check(names[0] == "unsupported platform" && names[1] == "unsupported game build" &&
+              names[2] == "executable verification failed" && names[3] == "parameter tree not ready" &&
+              names[4].starts_with("runtime initialization failed"),
+          "each unavailability has its own name");
 }
 
 void TestMenuList() {
@@ -806,10 +867,12 @@ uint64_t U64(const std::vector<unsigned char>& data, size_t offset) {
 }
 
 struct Section {
+    std::string name;
     uint32_t virtual_address = 0;
     uint32_t virtual_size = 0;
     uint32_t raw_size = 0;
     uint32_t raw_pointer = 0;
+    uint32_t characteristics = 0;
 };
 
 struct PeFile {
@@ -836,10 +899,12 @@ struct PeFile {
             const size_t entry = section_table + i * 40;
             if (entry + 40 > data.size()) return false;
             Section section;
+            section.name.assign(reinterpret_cast<const char*>(data.data() + entry), strnlen(reinterpret_cast<const char*>(data.data() + entry), 8));
             section.virtual_size = U32(data, entry + 8);
             section.virtual_address = U32(data, entry + 12);
             section.raw_size = U32(data, entry + 16);
             section.raw_pointer = U32(data, entry + 20);
+            section.characteristics = U32(data, entry + 36);
             sections.push_back(section);
         }
         return true;
@@ -908,15 +973,27 @@ void TestStaticImage(const std::string& path) {
         return;
     }
     Same(0x3f0000ull, pe.image_base, "PE image base");
-    Same(kImageSize, pe.size_of_image, "runtime image size");
+    std::vector<ImageSection> layout;
+    bool has_amdstub = false;
+    for (const Section& section : pe.sections) {
+        layout.push_back({section.virtual_address, section.virtual_size, section.characteristics});
+        has_amdstub = has_amdstub || section.name == ".amdstub";
+    }
+    const ImageProblem placement = ImageLayoutProblem(layout, pe.size_of_image);
+    Check(placement.reason == nullptr, "the code and globals sit in sections with the protection they need");
+    int matched = 0;
 
     for (const ImageBytes& check : kImageChecks) {
         const int64_t offset = pe.Offset(check.rva);
         const size_t length = std::max<size_t>(check.bytes.size(), check.global_rva != 0 ? 7 : 0);
-        Check(offset >= 0 && static_cast<size_t>(offset) + length <= pe.data.size() &&
-                  ImageBytesMatch(check, pe.data.data() + offset, length),
-              check.name);
+        const bool match = offset >= 0 && static_cast<size_t>(offset) + length <= pe.data.size() &&
+                           ImageBytesMatch(check, pe.data.data() + offset, length);
+        Check(match, check.name);
+        matched += match ? 1 : 0;
     }
+    std::printf("IMAGE|%s|SizeOfImage=0x%x|sections=%zu|amdstub=%s|layout=%s|signatures=%d/%zu\n", path.c_str(),
+                pe.size_of_image, pe.sections.size(), has_amdstub ? "yes" : "no",
+                placement.reason == nullptr ? "ok" : placement.item, matched, std::size(kImageChecks));
 
     // Each root is a global pointer that the game's Hero constructors and lazy accessors fill.
     Same(pe.image_base + kHeroRva, RipTarget(pe, 0x01d14e26u, 7, 3), "Hero global");
@@ -1007,6 +1084,8 @@ int main(int argc, char** argv) {
     TestAvailability();
     TestAtomicParam();
     TestImageBytes();
+    TestImageLayout();
+    TestAvailabilityReasons();
     TestMenuList();
     TestControllerPrompts();
     TestNavigation();

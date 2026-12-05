@@ -22,6 +22,9 @@ int Change(Cheat cheat, int direction);
 void ResetAll();
 uint32_t SupportedMask();
 const char* ValueText(Cheat cheat);
+Availability Status();
+// What the F10 menu shows while a cheat is unavailable; empty once all five are.
+void StatusLine(char* out, size_t size);
 
 bool CoinCounterFound();
 uint32_t GameThread();
