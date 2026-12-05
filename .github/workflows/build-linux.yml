@@ -208,6 +208,10 @@ jobs:
           [ -f NOTICE ] && cp -a NOTICE "$STAGE/" || true
           [ -d licenses ] && cp -a licenses "$STAGE/" || true
           [ -d fonts ] && cp -a fonts "$STAGE/" || true
+          if compgen -G "Source/pipeline-lists/*.kyplst" > /dev/null; then
+            mkdir -p "$STAGE/Build/RunHybrid/PipelineLists"
+            cp -a Source/pipeline-lists/*.kyplst "$STAGE/Build/RunHybrid/PipelineLists/"
+          fi
 
           chmod +x "$STAGE/AstroHybrid" \
                    "$STAGE/Build/anyps5-hybrid/core/relinker/relinker" \
