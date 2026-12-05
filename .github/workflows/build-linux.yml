@@ -203,6 +203,8 @@ jobs:
           STAGE="dist/stage"
           mkdir -p "$STAGE/Tools/linux" "$STAGE/Docs"
           cp -a Tools/linux/. "$STAGE/Tools/linux/"
+          [ -d Tools/fsr3 ] && cp -a Tools/fsr3 "$STAGE/Tools/" || true
+          [ -d Tools/fsr4 ] && cp -a Tools/fsr4 "$STAGE/Tools/" || true
           cp -a Docs/LINUX.md "$STAGE/Docs/"
           cp -a recomplauncher.json "$STAGE/"
           [ -f NOTICE ] && cp -a NOTICE "$STAGE/" || true
@@ -217,6 +219,7 @@ jobs:
                    "$STAGE/Build/anyps5-hybrid/core/relinker/relinker" \
                    "$STAGE/Tools/linux/"*.sh \
                    "$STAGE/Tools/linux/"*.py
+          find "$STAGE/Tools/fsr3" "$STAGE/Tools/fsr4" -type f -name '*.sh' -exec chmod +x {} + 2>/dev/null || true
 
           ls -lh "$STAGE/AstroHybrid" \
                  "$STAGE/Build/kyty-gpu/kyty_gpu.so" \
