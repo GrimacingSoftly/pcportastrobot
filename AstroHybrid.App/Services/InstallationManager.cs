@@ -347,9 +347,29 @@ namespace AstroHybrid.App.Services
             return true;
         }
 
-        public Task<bool> RebuildAsync(IProgress<SetupStep>? progress = null)
+        // Full rebuild: clears stale generated executables, shader/pipeline caches, and temporary setup files
+        // while keeping user saves (_sd_mem, _sd, _trophy) and mods untouched, then reruns setup (#406).
+        public async Task<bool> RebuildAsync(IProgress<SetupStep>? progress = null)
         {
-            return RepairAsync(progress);
+            var installPath = Path.Combine(_rootDirectory, "Build", "RunHybrid");
+            await Task.Run(() =>
+            {
+                EnsureGameNotRunning(installPath);
+                ClearStaleBuildArtifacts(installPath);
+            });
+            return await RepairAsync(progress);
+        }
+
+        internal static void ClearStaleBuildArtifacts(string installPath)
+        {
+            if (string.IsNullOrEmpty(installPath) || !Directory.Exists(installPath)) return;
+            GameSetup.DeleteTree(Path.Combine(installPath, "_PipelineCache"));
+            foreach (var file in Directory.GetFiles(installPath, "AstroBot*.exe")
+                .Concat(Directory.GetFiles(installPath, "AstroBot*.json")))
+            {
+                GameSetup.DeleteFileSafe(file);
+            }
+            GameSetup.DeleteFileSafe(Path.Combine(installPath, GameFeatures.FileName));
         }
 
         // The game always runs from Build\\RunHybrid next to the app (Run-AstroHybrid.bat); move the whole
