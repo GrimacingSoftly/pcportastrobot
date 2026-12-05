@@ -35,6 +35,9 @@ namespace AstroHybrid.App.Services
         {
         }
 
+        internal static bool IsManagedByRecompLauncher() =>
+            string.Equals(Environment.GetEnvironmentVariable("RECOMPLAUNCHER"), "1", StringComparison.Ordinal);
+
         internal UpdateService(string rootDirectory, SettingsManager settingsManager, HttpClient httpClient)
         {
             _rootDirectory = rootDirectory;
@@ -47,7 +50,7 @@ namespace AstroHybrid.App.Services
 
             _httpClient = httpClient;
             _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-            _httpClient.Timeout = TimeSpan.FromMinutes(5);
+            _httpClient.Timeout = TimeSpan.FromMinutes(10);
         }
 
         public string GetCurrentVersion()
@@ -71,6 +74,15 @@ namespace AstroHybrid.App.Services
                 CurrentVersion = GetCurrentVersion(),
                 IsChecking = true
             };
+
+            if (IsManagedByRecompLauncher())
+            {
+                state.IsChecking = false;
+                state.UpdateAvailable = false;
+                StatusChanged?.Invoke("Updates are managed by RecompLauncher");
+                StateChanged?.Invoke(state);
+                return state;
+            }
 
             StateChanged?.Invoke(state);
             StatusChanged?.Invoke("Checking for updates...");
@@ -295,10 +307,7 @@ namespace AstroHybrid.App.Services
                 // Extract to temp directory. The running executable cannot reliably replace itself,
                 // so a small updater process will copy these files after this process exits.
                 var extractDir = Path.Combine(_tempDirectory, "extract");
-                if (Directory.Exists(extractDir))
-                {
-                    Directory.Delete(extractDir, true);
-                }
+                DeleteDirectorySafe(extractDir);
                 Directory.CreateDirectory(extractDir);
 
                 await Task.Run(() => ZipFile.ExtractToDirectory(tempFile, extractDir));
@@ -478,6 +487,9 @@ Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {{
     for ($try = 0; $try -lt 20 -and -not $copied; $try++) {{
         try {{
             if ($directory) {{ New-Item -ItemType Directory -Force -Path $directory | Out-Null }}
+            if (Test-Path -LiteralPath $destination) {{
+                try {{ (Get-Item -LiteralPath $destination -Force).Attributes = 'Normal' }} catch {{}}
+            }}
             Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
             $copied = $true
         }} catch {{ Start-Sleep -Milliseconds 500 }}
@@ -486,13 +498,13 @@ Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {{
 }}
 if ($failed.Count -eq 0) {{
     Remove-Item -LiteralPath $source -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath (Join-Path $temp '*.zip') -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $temp -Filter '*.zip' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     ""$(Get-Date -Format s) update applied"" | Out-File -FilePath $log -Append
 }} else {{
     # Keep the prepared files so the next Update finishes the job; never leave the player without a launcher.
     ""$(Get-Date -Format s) could not replace (in use?): $($failed -join ', ')"" | Out-File -FilePath $log -Append
 }}
-Start-Process -FilePath $launcher
+Start-Process -FilePath $launcher -WorkingDirectory $target
 Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
 ";
             File.WriteAllText(scriptPath, script, Encoding.UTF8);
@@ -512,6 +524,20 @@ Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
         }
 
         private static string EscapePowerShellString(string value) => value.Replace("'", "''");
+
+        internal static void DeleteDirectorySafe(string directory)
+        {
+            if (!Directory.Exists(directory)) return;
+            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+            {
+                try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
+            }
+            foreach (var dir in Directory.EnumerateDirectories(directory, "*", SearchOption.AllDirectories))
+            {
+                try { File.SetAttributes(dir, FileAttributes.Normal); } catch { }
+            }
+            Directory.Delete(directory, true);
+        }
 
         private async Task<string> ComputeSha256Async(string filePath)
         {

@@ -66,6 +66,13 @@ namespace AstroHybrid.App.Services
                     state.Manifest = CreateManifest(_rootDirectory, state.GameDumpPath, state.GameVersion, state.GameTitleId, installedAt);
                     state.InstalledAt = state.Manifest.InstalledAt;
                 }
+                else if (!string.Equals(state.Manifest.InstallationPath, installPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Refresh stored install path after the user moves the AstroHybrid folder to another drive/directory (#275).
+                    state.Manifest.InstallationPath = installPath;
+                    settings.InstallationManifest = state.Manifest;
+                    try { _settingsManager.Save(settings); } catch { }
+                }
             }
             else
             {
