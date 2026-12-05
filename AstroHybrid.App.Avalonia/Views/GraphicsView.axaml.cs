@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using AstroHybrid.App.Avalonia.Services;
@@ -36,12 +37,14 @@ public partial class GraphicsView : UserControl, IPageRefresh
 
     public GraphicsView(Backend backend, AppSettings settings)
     {
+        _loading = true;
         InitializeComponent();
         _backend = backend;
         _settings = settings;
 
         FpsBox.ItemsSource = FpsLabels;
         OverlayBox.ItemsSource = OverlayLabels;
+        RenderResolutionBox.ItemsSource = new[] { "Dynamic (game)", "Fixed 1920 × 1080", "Fixed 4K temporal output" };
 
         // Windows-only rows keep the WPF labels and values so the page reads the
         // same; they are disabled and explained underneath.
@@ -132,6 +135,9 @@ public partial class GraphicsView : UserControl, IPageRefresh
         FullscreenBox.IsChecked = _settings.Fullscreen;
         RefreshWindowSize();
         UltrawideBox.IsChecked = _settings.Ultrawide && ultrawideAvailable;
+        RenderResolutionBox.SelectedIndex = _settings.Fixed4K ? 2 : _settings.Fixed1080p ? 1 : 0;
+        RenderScaleSlider.Value = Math.Clamp(_settings.RenderScalePercent, 50, 100);
+        ShowRenderScale();
         VsyncBox.IsChecked = _settings.VSync;
         LowLatencyBox.IsChecked = _settings.LowLatency;
 
@@ -221,6 +227,15 @@ public partial class GraphicsView : UserControl, IPageRefresh
 
     private void OnCommitted(object? sender, SelectionChangedEventArgs e) =>
         Commit(updateUpscale: sender == UpscaleBox);
+    private void OnRenderScaleChanged(object? sender, RangeBaseValueChangedEventArgs e) => Commit();
+
+    private void ShowRenderScale()
+    {
+        RenderScalePanel.IsVisible = _settings.Fixed4K;
+        int percent = (int)RenderScaleSlider.Value;
+        var size = AstroHybrid.App.Services.RenderResolutionPatcher.Scaled4KRenderSize(percent);
+        RenderScaleText.Text = $"{percent}% ({size.Width} × {size.Height})";
+    }
 
     private void OnCheckCommitted(object? sender, RoutedEventArgs e) => Commit();
 
@@ -243,6 +258,14 @@ public partial class GraphicsView : UserControl, IPageRefresh
             _settings.WindowSize = WindowSizeOptions.Normalize(WindowSizeBox.SelectedIndex);
         }
         _settings.Ultrawide = UltrawideBox.IsChecked == true && UltrawideBox.IsEnabled;
+        if (RenderResolutionBox.SelectedIndex >= 0)
+        {
+            _settings.Fixed1080p = RenderResolutionBox.SelectedIndex == 1;
+            _settings.Fixed4K = RenderResolutionBox.SelectedIndex == 2;
+        }
+        if (_settings.Fixed4K)
+            _settings.RenderScalePercent = (int)RenderScaleSlider.Value;
+        ShowRenderScale();
         _settings.GpuIndex = GpuBox.SelectedIndex > 0 ? GpuBox.SelectedIndex - 1 : -1;
         _settings.VSync = VsyncBox.IsChecked == true;
         _settings.LowLatency = LowLatencyBox.IsChecked == true && LowLatencyBox.IsEnabled;
