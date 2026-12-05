@@ -36,9 +36,9 @@ namespace AstroHybrid.App.ViewModels
             set { RayTracingIndex = value; OnPropertyChanged(); OnPropertyChanged(nameof(ActiveSummary)); }
         }
 
-        // Resolution: group 16:9 presets first (including 4K) before 21:9/32:9 ultrawide options,
+        // Resolution: group 16:9 presets first (including 540p and 4K) before 21:9/32:9 ultrawide options,
         // while keeping underlying AppSettings.Size storage indices unchanged for saved configs.
-        private static readonly int[] ResolutionDisplayOrder = { 0, 1, 2, 3, 9, 4, 5, 8, 6, 7 };
+        private static readonly int[] ResolutionDisplayOrder = { 10, 0, 1, 2, 3, 9, 4, 5, 8, 6, 7 };
 
         public string[] ResolutionLabels => ResolutionDisplayOrder.Select(i => AppSettings.ResolutionPresets[i].Label).ToArray();
 
@@ -47,7 +47,7 @@ namespace AstroHybrid.App.ViewModels
             get
             {
                 int displayIndex = Array.IndexOf(ResolutionDisplayOrder, _mainViewModel.Settings.Size);
-                return displayIndex >= 0 ? displayIndex : 2;
+                return displayIndex >= 0 ? displayIndex : Array.IndexOf(ResolutionDisplayOrder, AppSettings.DefaultResolutionIndex);
             }
             set
             {

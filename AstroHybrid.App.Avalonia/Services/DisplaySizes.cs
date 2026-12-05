@@ -13,7 +13,7 @@ internal static class DisplaySizes
 {
     private static readonly DisplaySize[] Widescreen =
     [
-        new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440),
+        new(960, 540, "540p"), new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440),
     ];
 
     private static readonly DisplaySize[] Ultrawide =
@@ -27,7 +27,8 @@ internal static class DisplaySizes
         var choices = ultrawideAvailable ? Ultrawide : Widescreen;
         int index = Array.FindIndex(choices, choice => choice.Width == width && choice.Height == height);
         if (index >= 0) return (choices, index);
-        if (width <= 0 || height <= 0) return (choices, 2);
+        if (width <= 0 || height <= 0)
+            return (choices, Array.FindIndex(choices, choice => choice.Width == 1920 && choice.Height == 1080));
         return ([.. choices, new DisplaySize(width, height, "saved")], choices.Length);
     }
 

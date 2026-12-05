@@ -10,8 +10,12 @@ internal static class DisplaySizeTests
             "The saved 4K dimensions were replaced by a preset");
 
         var standard = DisplaySizes.ForSavedSize(2560, 1440, ultrawideAvailable: true);
-        Require(standard.Choices.Length == 6 && standard.Choices[standard.SelectedIndex] == new DisplaySize(2560, 1440),
+        Require(standard.Choices.Length == 7 && standard.Choices[standard.SelectedIndex] == new DisplaySize(2560, 1440),
             "A built-in preset should stay selected");
+
+        var lowRes = DisplaySizes.ForSavedSize(960, 540, ultrawideAvailable: false);
+        Require(lowRes.Choices[lowRes.SelectedIndex] == new DisplaySize(960, 540, "540p"),
+            "540p preset should be selectable as a built-in resolution");
 
         var missingVariant = DisplaySizes.ForSavedSize(3440, 1440, ultrawideAvailable: false);
         Require(missingVariant.Choices[missingVariant.SelectedIndex] == new DisplaySize(3440, 1440, "saved"),

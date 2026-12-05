@@ -245,6 +245,23 @@ namespace AstroHybrid.App.Tests
             }
         }
 
+        [Fact]
+        public void FiveFortyPPresetResolvesTo960x540WithoutShiftingExistingIndices()
+        {
+            var settings = new AppSettings { Size = 10, Ultrawide = false };
+            settings.Sanitize();
+            settings.ResolutionSize(out int width, out int height);
+
+            Assert.Equal((960, 540), (width, height));
+            Assert.Equal("960", Environment(settings)["KYTY_GPU_WIDTH"]);
+            Assert.Equal("540", Environment(settings)["KYTY_GPU_HEIGHT"]);
+
+            // Existing saved indices must stay unchanged.
+            Assert.Equal((1280, 720), (AppSettings.ResolutionPresets[0].Width, AppSettings.ResolutionPresets[0].Height));
+            Assert.Equal((1920, 1080), (AppSettings.ResolutionPresets[2].Width, AppSettings.ResolutionPresets[2].Height));
+            Assert.Equal((3840, 2160), (AppSettings.ResolutionPresets[9].Width, AppSettings.ResolutionPresets[9].Height));
+        }
+
         private static Dictionary<string, string> Environment(AppSettings settings)
         {
             var env = new Dictionary<string, string>();
